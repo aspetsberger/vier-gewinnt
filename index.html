@@ -348,7 +348,7 @@ const Q=[
 ['Wortschatz','Was ist das Gegenteil von „großzügig“?','geizig','freundlich','reich','fleißig'],
 ];
 /* Eigener Fragenkatalog: {name, qs:[[Thema, Frage, richtig, falsch, falsch, falsch]]} */
-const AI_URL=''; // Adresse des KI-Dienstes (Cloudflare Worker), z. B. https://vier-gewinnt-ki.NAME.workers.dev
+const AI_URL='https://vier-gewinnt-ki.aspetsberger-clemens.workers.dev/'; // Adresse des KI-Dienstes (Cloudflare Worker), z. B. https://vier-gewinnt-ki.NAME.workers.dev
 let myCat=load('vg4cat'),netCat=null;
 function curCat(){return online()&&net.role!=='host'?netCat:myCat}
 function pool(k){return k==='own'?((curCat()&&curCat().qs)||[]):Q}
@@ -1082,10 +1082,16 @@ $('catGo').onclick=async()=>{
   if(!AI_URL)return catMsg('Der KI-Dienst ist noch nicht eingerichtet. Fertige Fragen gehen schon jetzt – eine pro Zeile: Frage | richtig | falsch | falsch | falsch',true);
   catBusy=true;$('catGo').disabled=true;catMsg('✨ Die KI erstellt Fragen … das dauert meist 10–40 Sekunden.');
   try{
-    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
-    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,60000),file,anzahl:20}),signal:ctl.signal});
-    clearTimeout(to);
-    const j=await r.json().catch(()=>({}));
+    const body=JSON.stringify({text:text.slice(0,60000),file,anzahl:20});
+    let r,j;
+    for(let tr=0;tr<3;tr++){ // Google ist manchmal kurz überlastet → automatisch nochmal
+      if(tr){catMsg('✨ Die KI ist gerade ausgelastet – neuer Versuch ('+(tr+1)+'/3) …');await new Promise(z=>setTimeout(z,3000*tr))}
+      const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
+      r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:ctl.signal});
+      clearTimeout(to);
+      j=await r.json().catch(()=>({}));
+      if(r.status!==502&&r.status!==503)break;
+    }
     if(!r.ok||!Array.isArray(j.fragen))return catMsg(j.fehler||'Das hat nicht geklappt. Bitte nochmal versuchen.',true);
     const qs=j.fragen.map(q=>[q.thema,q.frage,q.richtig,...q.falsch]).filter(q=>q.length===6&&q.every(x=>typeof x==='string'&&x));
     if(!qs.length)return catMsg('Aus diesem Material konnten keine Fragen erstellt werden.',true);

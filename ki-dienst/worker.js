@@ -103,19 +103,26 @@ export default {
     if (file) parts.push({ inline_data: { mime_type: file.mime, data: file.data } });
 
     const model = env.GEMINI_MODEL || 'gemini-flash-lite-latest';
+    const payload = JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.4 },
+    });
     let r;
-    try {
-      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.4 },
-        }),
-      });
-    } catch {
-      return out({ fehler: 'Die KI ist gerade nicht erreichbar. Bitte später nochmal.' }, 502);
+    for (let tr = 0; tr < 3; tr++) { // bei Überlastung (500/503) kurz warten und nochmal
+      if (tr) await new Promise((z) => setTimeout(z, 1500 * tr));
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+          body: payload,
+        });
+      } catch {
+        if (tr === 2) return out({ fehler: 'Die KI ist gerade nicht erreichbar. Bitte später nochmal.' }, 502);
+        continue;
+      }
+      if (r.status !== 500 && r.status !== 503) break;
     }
+    if (r.status === 500 || r.status === 503) return out({ fehler: 'Die KI ist gerade überlastet. Bitte in ein paar Minuten nochmal versuchen.' }, 503);
     if (r.status === 429) return out({ fehler: 'Das kostenlose KI-Kontingent ist für heute aufgebraucht. Bitte morgen nochmal probieren.' }, 429);
     if (!r.ok) {
       const detail = (await r.text()).slice(0, 300);
