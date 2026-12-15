@@ -59,6 +59,39 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
 .rd .rdb.me{transform:none}
 .cv{display:flex;justify-content:center}
 </style>
+<style>
+.menu{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(6px);overflow:auto}
+.menu[hidden]{display:none}
+.mbox{width:min(560px,100%);background:var(--card);border-radius:22px;padding:22px 18px;box-shadow:0 12px 40px rgba(0,0,0,.25);position:relative}
+.mbox h2{margin:0 0 2px;font-size:clamp(26px,5vw,34px);font-weight:700}
+.mbox>p{margin:0 0 14px;color:var(--muted)}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.mopt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;border-radius:16px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.mopt:hover{border-color:var(--blue)}
+.mopt:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.mopt.cur{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.mopt b{font-size:18px;font-weight:600}
+.mopt span{font-size:14px;color:var(--muted);line-height:1.3}
+.mnote{margin:14px 0 0;font-size:14px;color:var(--muted)}
+.mx{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:none;color:var(--muted);font-size:22px;cursor:pointer}
+.mx[hidden]{display:none}
+</style>
+<section class="menu" id="menu" role="dialog" aria-modal="true" aria-labelledby="menuT" hidden>
+  <div class="mbox">
+    <button class="mx" id="menuX" type="button" aria-label="Menü schließen">✕</button>
+    <h2 id="menuT">Welches Format?</h2>
+    <p>Such dir aus, was vor jedem Zug passiert.</p>
+    <div class="mgrid" id="menuG">
+      <button class="mopt" type="button" data-m="off"><b>🔴 Klassisch</b><span>Nur Vier gewinnt, ohne Aufgaben</span></button>
+      <button class="mopt" type="button" data-m="mix"><b>🔀 Quiz + Geschick</b><span>Abwechselnd Frage oder Minispiel</span></button>
+      <button class="mopt" type="button" data-m="quiz"><b>📚 Nur Quiz</b><span>Fragen zu Strömungslehre &amp; Wärme</span></button>
+      <button class="mopt" type="button" data-m="skill"><b>🎯 Nur Geschick</b><span>Balken, Ziele, Reaktion …</span></button>
+      <button class="mopt" type="button" data-m="math"><b>🧮 Mathe</b><span>Erst rechnen, dann werfen</span></button>
+      <button class="mopt" type="button" data-m="duel"><b>⚔️ Duell</b><span>Airhockey, Pong, Tauziehen – wer gewinnt, wirft</span></button>
+    </div>
+    <p class="mnote">🌐 Online spielen? Format wählen, dann oben auf „Spiel erstellen“ tippen.</p>
+  </div>
+</section>
 <section class="net" id="net" aria-live="polite">
   <div class="netrow" id="netIdle"><h2>🌐 Online gegen jemanden auf einem anderen Gerät</h2><button class="btn main" id="hostB" type="button">Spiel erstellen</button><span class="or">oder Code:</span><form id="joinF"><input id="codeIn" maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Spiel-Code" placeholder="ABCD"><button class="btn" type="submit">Beitreten</button></form></div>
   <div class="netrow" id="netWait" hidden><h2><span class="spin">⏳</span> Warte auf Mitspieler … Code:</h2><span class="code" id="myCode">----</span><button class="btn main" id="copyB" type="button">Link teilen</button><button class="btn" id="cancelB" type="button">Abbrechen</button><span class="lnk" id="myLink"></span></div>
@@ -194,6 +227,7 @@ select.btn{appearance:none;padding:0 16px}
 .hint{text-align:center;color:var(--muted);font-size:14px;margin-top:14px}
 </style>
 <div class="ctl">
+  <button class="btn" id="menuB" type="button">☰ Format</button>
   <button class="btn main" id="neu">Neue Runde</button>
   <button class="btn" id="undo" disabled>Rückgängig</button>
   <button class="btn" id="reset">Punkte zurücksetzen</button>
@@ -840,7 +874,7 @@ function connected(c,role){
   if(c.on){c.on('data',onMsg);c.on('close',lost);c.on('error',lost)}
   $('netMe').textContent=net.me?'Gelb':'Rot';$('netMe').className=net.me?'ny':'nr';netView('netOn');
   $('n'+(1-net.me)).readOnly=true;$('n'+net.me).readOnly=false;
-  $('mode').disabled=$('secs').disabled=role!=='host';
+  $('mode').disabled=$('secs').disabled=$('menuB').disabled=role!=='host';
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
   stopQ();score=[0,0];starter=0;lastDu=[];
   if(role==='host'){net.send({t:'hello',mode,secs,name:$('n0').value});start()}
@@ -860,7 +894,7 @@ function leave(quiet){
   if(was)restoreLocal();
 }
 function restoreLocal(){
-  $('n0').readOnly=$('n1').readOnly=false;$('mode').disabled=$('secs').disabled=false;
+  $('n0').readOnly=$('n1').readOnly=false;$('mode').disabled=$('secs').disabled=$('menuB').disabled=false;
   const s=load('vg4');score=(s&&s.score)||[0,0];starter=0;start();
 }
 function onMsg(m){
@@ -894,8 +928,29 @@ $('copyB').onclick=async()=>{const l=$('myLink').textContent;
 ['n0','n1'].forEach((id,i)=>$(id).addEventListener('input',()=>{if(online()&&i===net.me)net.send({t:'name',v:$(id).value})}));
 window.addEventListener('pagehide',()=>{if(net)try{net.send({t:'bye'})}catch(e){}});
 
+/* ---------- Startmenü: Format wählen ---------- */
+let menuFirst=true;
+function openMenu(first){
+  menuFirst=!!first;
+  if(!first){stopQ();ui()}
+  document.querySelectorAll('.mopt').forEach(b=>b.classList.toggle('cur',!first&&b.dataset.m===mode));
+  $('menuX').hidden=!!first;$('menu').hidden=false;
+  (document.querySelector('.mopt.cur')||document.querySelector('.mopt')).focus();
+}
+function closeMenu(){
+  $('menu').hidden=true;$('menuB').focus({preventScroll:true});
+  if(!over)ask();else ui();
+}
+$('menuG').onclick=e=>{const b=e.target.closest('.mopt');if(!b)return;
+  mode=b.dataset.m;$('mode').value=mode;saveM();sendCfg();$('menu').hidden=true;
+  if(menuFirst)start();else if(!over)ask();else ui()};
+$('menuB').onclick=()=>openMenu(false);
+$('menuX').onclick=closeMenu;
+document.addEventListener('keydown',e=>{if($('menu').hidden)return;e.stopImmediatePropagation();if(e.key==='Escape'&&!menuFirst)closeMenu()},true);
+
 hover(3);start();
 if(/^#[A-Za-z0-9]{4}$/.test(location.hash)){$('codeIn').value=location.hash.slice(1).toUpperCase();joinGame(location.hash.slice(1))}
+else{stopQ();ui();openMenu(true)}
 }
 </script>
 </body>
