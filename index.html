@@ -43,7 +43,7 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
 .msg{min-height:28px;text-align:center;font-weight:600;font-size:19px;margin:4px 0 10px}
 </style>
 <div class="wrap">
-<h1>Vier gewinnt</h1>
+<h1 id="gTitle">Vier gewinnt</h1>
 <style>
 .net{background:var(--card);border-radius:18px;padding:12px 14px;margin:0 0 14px;border:2px dashed var(--line)}
 .net.on{border-style:solid;border-color:var(--ok)}
@@ -135,13 +135,22 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
 <section class="menu" id="menu" role="dialog" aria-modal="true" aria-labelledby="menuT" hidden>
   <div class="mbox">
     <button class="mx" id="menuX" type="button" aria-label="Menü schließen">✕</button>
-    <div class="mstep" id="mStart">
+    <div class="mstep" id="mGame">
+    <h2 id="mGameT">Was wollt ihr spielen?</h2>
+    <p>Bei beiden gibt es vor dem Zug Fragen oder Minispiele – je nach Format.</p>
+    <div class="mbig">
+      <button class="mopt" type="button" data-g="c4"><b>🔴 Vier gewinnt</b><span>Vier Steine in eine Reihe bringen</span></button>
+      <button class="mopt" type="button" data-g="bs"><b>🚢 Schiffe versenken</b><span>6×6-Meer, 2 Schiffe – Frage richtig = nochmal schießen</span></button>
+    </div>
+    </div>
+    <div class="mstep" id="mStart" hidden>
     <h2 id="menuT">Wie wollt ihr spielen?</h2>
     <p>Zu zweit an diesem Gerät oder jeder auf seinem eigenen?</p>
     <div class="mbig">
       <button class="mopt" type="button" id="mLocal"><b>📱 Lokal</b><span>An diesem Gerät – zu zweit oder gegen den Computer</span></button>
       <button class="mopt" type="button" id="mOnl"><b>🌐 Online</b><span>Jeder auf seinem eigenen Gerät, per Code oder Link</span></button>
     </div>
+    <button class="mback" type="button" data-back="mGame">← Zurück</button>
     </div>
     <div class="mstep" id="mLoc" hidden>
     <h2 id="mLocT">Gegen wen?</h2>
@@ -171,7 +180,7 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
     <h2 id="mFormT">Welche Formate?</h2>
     <p>Du kannst mehrere wählen – vor jedem Zug wird zufällig eins davon gezogen.</p>
     <div class="mgrid" id="menuG">
-      <button class="mopt" type="button" data-m="" aria-pressed="false"><b>🔴 Klassisch</b><span>Nur Vier gewinnt, ohne Aufgaben</span></button>
+      <button class="mopt" type="button" data-m="" aria-pressed="false"><b>🔴 Klassisch</b><span id="clsSub">Nur Vier gewinnt, ohne Aufgaben</span></button>
       <button class="mopt" type="button" data-m="duel" aria-pressed="false"><b>⚔️ Duell</b><span>Airhockey, Pong, Tauziehen – wer gewinnt, wirft</span></button>
       <button class="mopt" type="button" data-m="skill" aria-pressed="false"><b>🎯 Minispiele</b><span>Geschick: Balken, Ziele, Reaktion …</span></button>
       <button class="mopt" type="button" data-m="math" aria-pressed="false"><b>🧮 Mathe</b><span>Erst rechnen, dann werfen</span></button>
@@ -321,6 +330,7 @@ select.btn{appearance:none;padding:0 16px}
 </section>
 
 <style>
+.stage[hidden]{display:none}
 .stage{position:relative;padding-bottom:22px}
 .board{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(4px,1.2vw,9px);padding:clamp(8px,2vw,14px);background:linear-gradient(180deg,#2c70ea,var(--blue) 40%,var(--blue2));border-radius:20px;box-shadow:inset 0 3px 0 rgba(255,255,255,.35),inset 0 -6px 0 rgba(0,0,0,.25),0 14px 0 -4px #0f3482,0 24px 30px rgba(0,0,0,.25);touch-action:manipulation}
 .col{display:grid;grid-template-rows:repeat(6,1fr);gap:clamp(4px,1.2vw,9px);border:0;background:none;padding:0;cursor:pointer;border-radius:12px;position:relative}
@@ -340,7 +350,32 @@ select.btn{appearance:none;padding:0 16px}
 .feet{position:absolute;bottom:0;left:6%;right:6%;display:flex;justify-content:space-between}
 .feet span{width:18%;height:22px;background:var(--blue2);border-radius:0 0 10px 10px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}
 </style>
-<div class="stage" style="margin-top:34px">
+<section class="bs" id="bs" hidden aria-label="Schiffe versenken">
+  <div class="bsb" id="bsb1"><h3 id="bsT1"></h3><div class="sea" id="sea1" role="grid"></div></div>
+  <div class="bsb" id="bsb0"><h3 id="bsT0"></h3><div class="sea" id="sea0" role="grid"></div></div>
+</section>
+<style>
+.bs{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.bs[hidden]{display:none}
+.bsb{background:var(--blue);border-radius:20px;padding:10px 10px 12px;box-shadow:inset 0 3px 0 rgba(255,255,255,.25),0 6px 16px rgba(0,0,0,.18);transition:opacity .2s}
+.bsb h3{margin:0 4px 8px;color:#fff;font-size:16px;font-weight:600;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bsb h3 small{font-weight:500;opacity:.85;font-size:14px}
+.bsb.tgt{order:-1}
+.bsb.idle{opacity:.72}
+.bsb.idle .sea{max-width:300px}
+.sea{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:0 auto;max-width:420px}
+.sea button{aspect-ratio:1;border:0;border-radius:10px;background:#5f9cf5;color:#fff;font:700 20px Fredoka,sans-serif;display:grid;place-items:center;padding:0;cursor:pointer;min-width:0;touch-action:manipulation;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
+.sea button:disabled{cursor:default}
+.bsb.act .sea button:not(:disabled):hover{background:#8db8f8}
+.sea button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+.sea .own{background:#8a93a6}
+.sea .w1{background:#3f7de0;color:#cfe0ff}
+.sea .w2{background:var(--red)}
+.sea .w3{background:#3a2a2a;color:#ff8f8f}
+.sea .fl{animation:fl .5s}
+@keyframes fl{from{transform:scale(1.25)}}
+</style>
+<div class="stage" id="c4" style="margin-top:34px">
   <div class="ghost" id="ghost"><span></span></div>
   <div class="board" id="board" role="grid" aria-label="Spielbrett, 7 Spalten"></div>
   <div class="feet"><span></span><span></span></div>
@@ -361,7 +396,7 @@ select.btn{appearance:none;padding:0 16px}
   <button class="btn" id="reset">Punkte zurücksetzen</button>
   <select class="btn" id="secs" aria-label="Zeit pro Frage"><option value="10">⏱️ 10 s</option><option value="15">⏱️ 15 s</option><option value="20">⏱️ 20 s</option><option value="30">⏱️ 30 s</option></select>
 </div>
-<p class="hint">Spalte antippen oder Tasten 1–7 · ← → und Enter · Z = rückgängig. Der Verlierer fängt die nächste Runde an. Mit „☰ Menü“ wechselt ihr Spielart und Formate.<br>📝 Deutsch: Frage beantworten (Tasten A–D oder 1–4). 🎯 Minispiele: Balken stoppen, Ziele treffen, Tic-Tac-Toe, Reaktionstest, Farbfolge, Zahlen 1–8 (Leertaste = Stopp). 🧮 Mathe: Ergebnis eintippen. Falsch oder zu langsam = Zug verloren. Sind mehrere Formate gewählt, wird vor jedem Zug zufällig eins gezogen.<br>⚔️ Duell: Beide spielen gegeneinander (Airhockey, Pong, Reaktionsduell, Tauziehen) – wer gewinnt, wirft. Rot unten bzw. W A S D / A, Gelb oben bzw. Pfeiltasten / L.<br>🌐 Online: Der Ersteller ist Rot und wählt die Formate. Jeder löst seine Aufgaben auf dem eigenen Gerät, Duelle laufen live.</p>
+<p class="hint">Spalte antippen oder Tasten 1–7 · ← → und Enter · Z = rückgängig. Der Verlierer fängt die nächste Runde an. Mit „☰ Menü“ wechselt ihr Spielart und Formate.<br>📝 Deutsch: Frage beantworten (Tasten A–D oder 1–4). 🎯 Minispiele: Balken stoppen, Ziele treffen, Tic-Tac-Toe, Reaktionstest, Farbfolge, Zahlen 1–8 (Leertaste = Stopp). 🧮 Mathe: Ergebnis eintippen. Falsch oder zu langsam = Zug verloren. Sind mehrere Formate gewählt, wird vor jedem Zug zufällig eins gezogen.<br>⚔️ Duell: Beide spielen gegeneinander (Airhockey, Pong, Reaktionsduell, Tauziehen) – wer gewinnt, wirft. Rot unten bzw. W A S D / A, Gelb oben bzw. Pfeiltasten / L.<br>🚢 Schiffe versenken: Jeder hat ein 6×6-Meer mit 2 versteckten Schiffen (3 und 2 Felder). Schieß einmal – danach kommt eine Aufgabe: geschafft = nochmal schießen, sonst ist der andere dran. Wer zuerst alle Schiffe versenkt, gewinnt. Ohne Aufgaben (Klassisch) wird abwechselnd geschossen.<br>🌐 Online: Der Ersteller ist Rot und wählt Spiel und Formate. Jeder löst seine Aufgaben auf dem eigenen Gerät, Duelle laufen live.</p>
 </div>
 
 
@@ -379,6 +414,7 @@ const persist=()=>{if(!online()&&!vsCpu)save('vg4',{score,n:[$('n0').value,$('n1
 const name=p=>$('n'+p).value.trim()||(p?'Gelb':'Rot');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MODES=['duel','skill','math','deu','own'];
+let GM=load('vg4g')==='bs'?'bs':'c4',fleets=[null,null],shots=[[],[]],bsPend=false,bsFl=-1;
 let mode=[],vsCpu=false,cpuLv=1,cpuT=null,secs=20,ch=null,unlocked=true,tTimer=null,raf=0,dead=0,dur=0,wait=null;
 const ms=load('vg4q');if(ms){if(Array.isArray(ms.mode))mode=ms.mode.filter(m=>MODES.includes(m));if([10,15,20,30].includes(ms.secs))secs=ms.secs}
 
@@ -414,6 +450,7 @@ const cols=[...board.children];
 
 function start(){
   g=Array.from({length:W},()=>[]);turn=starter;over=false;hist=[];
+  if(GM==='bs')bsNew();
   document.querySelectorAll('.c').forEach(c=>c.innerHTML='');
   ui();ask();
 }
@@ -423,10 +460,11 @@ function ui(){
   [0,1].forEach(i=>{$('p'+i).classList.toggle('on',!over&&turn===i);$('s'+i).textContent=score[i]});
   $('undo').disabled=!hist.length||online();
   $('net').classList.toggle('on',online());
-  if(!over&&!wait)msg.textContent=vsCpu&&turn===1&&!ch?'🤖 Computer überlegt …':ch?(ch.type==='duel'?'⚔️ Duell um den nächsten Stein!':name(turn)+busyText[ch.type]):online()?(turn===net.me?'Du bist dran, '+name(turn)+'!':remoteTxt||'⏳ '+name(turn)+' ist dran …'):name(turn)+' ist dran';
+  if(!over&&!wait)msg.textContent=GM==='bs'?bsMsg():vsCpu&&turn===1&&!ch?'🤖 Computer überlegt …':ch?(ch.type==='duel'?'⚔️ Duell um den nächsten Stein!':name(turn)+busyText[ch.type]):online()?(turn===net.me?'Du bist dran, '+name(turn)+'!':remoteTxt||'⏳ '+name(turn)+' ist dran …'):name(turn)+' ist dran';
   ghost.querySelector('span').style.background=turn?'var(--yel)':'var(--red)';
   ghost.style.opacity=over?0:'';
   cols.forEach(c=>c.disabled=over||locked()||(vsCpu&&turn===1)||(online()&&turn!==net.me)||g[+c.dataset.x].length>=H);
+  bsDraw();
 }
 function line(x,y,p){
   for(const[dx,dy]of[[1,0],[0,1],[1,1],[1,-1]]){
@@ -497,6 +535,110 @@ function cpuPick(){
   if(cpuLv===1&&Math.random()<.15)return valid[Math.floor(Math.random()*valid.length)];
   return bx;
 }
+/* ---------- Schiffe versenken: 6×6, Schiffe mit 3 und 2 Feldern ---------- */
+const BN=6,SHIPS=[3,2];
+function bsFleet(){
+  for(;;){const occ=new Set(),ships=[];let ok=true;
+    for(const n of SHIPS){let done=false;
+      for(let t=0;t<200&&!done;t++){const h=Math.random()<.5,x=rnd(0,h?BN-n:BN-1),y=rnd(0,h?BN-1:BN-n),c=[];
+        for(let k=0;k<n;k++)c.push(h?(y*BN+x+k):((y+k)*BN+x));
+        if(c.some(i=>{const a=i%BN,b=(i/BN)|0;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const u=a+dx,v=b+dy;if(u>=0&&u<BN&&v>=0&&v<BN&&occ.has(v*BN+u))return true}return false}))continue;
+        c.forEach(i=>occ.add(i));ships.push(c);done=true}
+      if(!done){ok=false;break}}
+    if(ok)return ships}
+}
+function bsNew(){
+  shots=[Array(BN*BN).fill(0),Array(BN*BN).fill(0)];bsPend=false;bsFl=-1;
+  fleets=[0,1].map(p=>!online()||p===net.me?bsFleet():null);
+}
+// Schuss auf das Meer von Spieler p auswerten (nur wo dessen Flotte bekannt ist)
+function bsResolve(p,i){
+  const s=fleets[p].find(sh=>sh.includes(i));
+  if(!s){shots[p][i]=1;return{i,r:1}}
+  shots[p][i]=2;const sunk=s.every(k=>shots[p][k]>=2);if(sunk)s.forEach(k=>shots[p][k]=3);
+  return{i,r:sunk?3:2,cells:sunk?s:null,win:fleets[p].every(sh=>sh.every(k=>shots[p][k]>=2))};
+}
+function bsMark(p,res){shots[p][res.i]=res.r;if(res.cells)res.cells.forEach(k=>shots[p][k]=3)}
+function bsCanShoot(){return GM==='bs'&&!over&&unlocked&&!ch&&!bsPend&&!wait&&!(vsCpu&&turn===1)&&!(online()&&turn!==net.me)}
+function bsShoot(i,auto){
+  const p=1-turn;
+  if(GM!=='bs'||over||shots[p][i])return;
+  if(!auto&&!bsCanShoot())return;
+  unlocked=false;bsFl=i;
+  if(online()){bsPend=true;net.send({t:'shot',i});ui();return}
+  bsAfter(bsResolve(p,i));
+}
+function bsAfter(res){
+  const who=name(turn);bsPend=false;bsFl=res.i;
+  const txt=res.r===1?'💧 Wasser':res.r===2?'💥 Treffer!':'🚢 Versenkt!';
+  if(res.win){over=true;score[turn]++;persist();starter=1-turn;stopQ();ui();msg.textContent=`🏆 ${who} hat alle Schiffe versenkt!`;return}
+  const cs=cats();
+  ui();msg.textContent=txt+(cs.length?' – jetzt eine Aufgabe: geschafft = nochmal schießen':' – '+name(1-turn)+' ist dran');
+  wait=setTimeout(()=>{wait=null;
+    if(over)return;
+    if(!cs.length){turn=1-turn;ask();return}
+    if(vsCpu&&turn===1){cpuBsQuiz();return}
+    if(online()){if(net.role!=='host'){ui();return}const c=cs[Math.floor(Math.random()*cs.length)];if(turn===net.me)task(c);else{net.send({t:'task',c});ui()}return}
+    task(cs[Math.floor(Math.random()*cs.length)]);
+  },1300);
+}
+function bsMsg(){
+  if(vsCpu&&turn===1&&!ch)return'🤖 Computer ist dran …';
+  if(ch)return name(turn)+busyText[ch.type];
+  if(bsPend)return'⏳ Schuss unterwegs …';
+  if(online())return turn===net.me?'🎯 Du bist dran – schieß!':remoteTxt||'⏳ '+name(turn)+' zielt …';
+  return'🎯 '+name(turn)+' schießt';
+}
+function bsDraw(){
+  if(GM!=='bs')return;
+  const mine=online()?net.me:vsCpu?0:-1;
+  for(const p of[0,1]){
+    const box=$('bsb'+p),sea=$('sea'+p),tgt=p===1-turn,act=tgt&&bsCanShoot();
+    box.classList.toggle('tgt',!over?tgt:p!==mine&&mine>=0);box.classList.toggle('act',act);box.classList.toggle('idle',!over&&!tgt);
+    const who=p===mine?'🚢 Deine Flotte':vsCpu&&p===1?'🤖 Meer des Computers':'🎯 Meer von '+name(p);
+    const by=over?'':tgt?(online()?(turn===net.me?'hier schießt du':'hier schießt '+name(1-p)):vsCpu&&p===1?'hier schießt du':'hier schießt '+name(1-p)):'';
+    $('bsT'+p).innerHTML=esc(who)+(by?'<small>'+esc(by)+'</small>':'');
+    const show=fleets[p]&&(p===mine||over);
+    sea.innerHTML=shots[p].map((v,i)=>{const own=show&&fleets[p].some(sh=>sh.includes(i));
+      const lab='Feld '+'ABCDEF'[i%BN]+((i/BN|0)+1)+(v===1?', Wasser':v===2?', Treffer':v===3?', versenkt':own?', Schiff':'');
+      return`<button type="button" role="gridcell" data-i="${i}" class="w${v}${own&&!v?' own':''}${i===bsFl&&v?' fl':''}" aria-label="${lab}"${act&&!v?'':' disabled'}>${v===1?'•':v>=2?'✕':''}</button>`}).join('');
+  }
+  if(bsFl>=0&&shots.some(b=>b[bsFl]))bsFl=-1;
+}
+['sea0','sea1'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)bsShoot(+b.dataset.i)}));
+/* Computer bei Schiffe versenken */
+function cpuAim(){
+  const sh=shots[0],un=[],nb=i=>{const a=i%BN,b=(i/BN)|0;return[[a-1,b],[a+1,b],[a,b-1],[a,b+1]].filter(([u,v])=>u>=0&&u<BN&&v>=0&&v<BN).map(([u,v])=>v*BN+u)};
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  for(let i=0;i<BN*BN;i++)if(!sh[i])un.push(i);
+  const hits=un.length?[...Array(BN*BN).keys()].filter(i=>sh[i]===2):[];
+  if(hits.length&&(cpuLv>0||Math.random()<.5)){
+    let cand=[];
+    if(hits.length>=2){const xs=hits.map(i=>i%BN),ys=hits.map(i=>(i/BN)|0);
+      if(new Set(ys).size===1)cand=[Math.min(...xs)-1,Math.max(...xs)+1].filter(x=>x>=0&&x<BN).map(x=>ys[0]*BN+x);
+      else if(new Set(xs).size===1)cand=[Math.min(...ys)-1,Math.max(...ys)+1].filter(y=>y>=0&&y<BN).map(y=>y*BN+xs[0]);}
+    cand=cand.filter(i=>!sh[i]);if(!cand.length)cand=hits.flatMap(nb).filter(i=>!sh[i]);
+    if(cand.length)return pick(cand);
+  }
+  let pool=un;
+  if(cpuLv>=1){const near=i=>{const a=i%BN,b=(i/BN)|0;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const u=a+dx,v=b+dy;if(u>=0&&u<BN&&v>=0&&v<BN&&sh[v*BN+u]===3)return true}return false};
+    pool=un.filter(i=>!near(i));if(cpuLv===2){const par=pool.filter(i=>(i%BN+((i/BN)|0))%2===0);if(par.length)pool=par}if(!pool.length)pool=un}
+  return pick(pool);
+}
+function cpuBsShot(){
+  clearTimeout(cpuT);cpuT=setTimeout(()=>{cpuT=null;if(over||turn!==1||GM!=='bs')return;bsShoot(cpuAim(),true)},900);
+}
+function cpuBsQuiz(){
+  msg.textContent='🤖 Computer löst die Aufgabe …';
+  cpuT=setTimeout(()=>{const ok=Math.random()<[.35,.55,.75][cpuLv];
+    msg.textContent=ok?'🤖 Geschafft – der Computer schießt nochmal':'🤖 Nicht geschafft – du bist dran';
+    cpuT=setTimeout(()=>{cpuT=null;if(over)return;if(ok){ui();msg.textContent='🤖 Computer zielt …';cpuBsShot()}else{turn=0;ask()}},1100)},1400);
+}
+function setGame(gm){
+  GM=gm==='bs'?'bs':'c4';save('vg4g',GM);
+  $('c4').hidden=GM!=='c4';$('bs').hidden=GM!=='bs';
+  $('gTitle').textContent=GM==='bs'?'Schiffe versenken':'Vier gewinnt';
+}
 function hover(x){cur=x;ghost.style.left=`calc(${x}*100%/7)`}
 board.addEventListener('click',e=>{const c=e.target.closest('.col');if(c)play(+c.dataset.x)});
 board.addEventListener('pointermove',e=>{const c=e.target.closest('.col');if(c)hover(+c.dataset.x)});
@@ -516,6 +658,7 @@ document.addEventListener('keydown',e=>{
     if(ch.type==='ttt'&&e.key>='1'&&e.key<='9'){e.preventDefault();tttPlay(+e.key-1);return}
     return;
   }
+  if(GM==='bs')return;
   if(e.key>='1'&&e.key<='7'){hover(+e.key-1);play(+e.key-1)}
   else if(e.key==='ArrowLeft'){hover(Math.max(0,cur-1));cols[cur].focus()}
   else if(e.key==='ArrowRight'){hover(Math.min(6,cur+1));cols[cur].focus()}
@@ -527,8 +670,8 @@ $('reset').onclick=()=>{if(online())net.send({t:'reset'});score=[0,0];starter=0;
 ['n0','n1'].forEach(id=>$(id).addEventListener('input',()=>{persist();ui()}));
 
 /* ---------- Aufgaben vor jedem Zug ---------- */
-function cats(){return mode.filter(c=>!(c==='duel'&&vsCpu)&&!(c==='own'&&!pool('own').length))}
-function locked(){return cats().length>0&&!unlocked}
+function cats(){return mode.filter(c=>!(c==='duel'&&(vsCpu||GM==='bs'))&&!(c==='own'&&!pool('own').length))}
+function locked(){return(GM==='bs'||cats().length>0)&&!unlocked}
 function stopQ(){clearTimeout(cpuT);cpuT=null;if(ch)clearTimeout(ch.to);clearInterval(tTimer);clearTimeout(wait);cancelAnimationFrame(raf);tTimer=null;wait=null;raf=0;ch=null;$('ch').hidden=true}
 function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1))}
 function makeMath(){
@@ -547,6 +690,7 @@ function makeMath(){
 function ask(){
   stopQ();remoteTxt='';
   if(over){unlocked=true;ui();return}
+  if(GM==='bs'){unlocked=true;ui();if(vsCpu&&turn===1)cpuBsShot();return}
   if(vsCpu&&turn===1){unlocked=true;ui();cpuT=setTimeout(()=>{cpuT=null;if(over||turn!==1)return;const x=cpuPick();hover(x);play(x,true)},700);return}
   const cs=cats();
   if(!cs.length){unlocked=true;ui();return}
@@ -930,10 +1074,11 @@ function tick(){
 }
 function pass(t){
   ch.done=true;clearInterval(tTimer);cancelAnimationFrame(raf);
-  msg.textContent=t+' '+name(turn)+', wirf deinen Stein';
-  if(online())net.send({t:'st',txt:t+' – '+name(turn)+' wirft gleich …'});
+  const act=GM==='bs'?'schieß nochmal!':'wirf deinen Stein';
+  msg.textContent=t+' '+name(turn)+', '+act;
+  if(online())net.send({t:'st',txt:t+' – '+name(turn)+(GM==='bs'?' schießt gleich nochmal …':' wirft gleich …')});
   const isQuiz=ch.type==='quiz';
-  wait=setTimeout(()=>{wait=null;stopQ();unlocked=true;ui();msg.textContent=t+' '+name(turn)+', wirf deinen Stein'},isQuiz?700:400);
+  wait=setTimeout(()=>{wait=null;stopQ();unlocked=true;ui();msg.textContent=t+' '+name(turn)+', '+act},isQuiz?700:400);
 }
 function fail(why,sol){
   const who=name(turn),isQuiz=ch&&ch.type==='quiz';
@@ -947,7 +1092,7 @@ function fail(why,sol){
 $('secs').value=String(secs);
 const saveM=()=>save('vg4q',{mode,secs});
 const catFor=()=>mode.includes('own')?myCat():null;
-const sendCfg=()=>{if(online()&&net.role==='host')net.send({t:'cfg',mode,secs,cat:catFor()})};
+const sendCfg=()=>{if(online()&&net.role==='host')net.send({t:'cfg',mode,secs,cat:catFor(),game:GM})};
 $('secs').onchange=()=>{secs=+$('secs').value;saveM();sendCfg();if(ch&&!ch.done&&!over)ask()};
 
 /* ---------- Online: zwei Geräte über WebRTC (PeerJS) ---------- */
@@ -988,7 +1133,7 @@ function connected(c,role){
   $('secs').disabled=$('menuB').disabled=role!=='host';
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
   stopQ();score=[0,0];starter=0;lastDu=[];
-  if(role==='host'){net.send({t:'hello',mode,secs,cat:catFor(),name:$('n0').value});start()}
+  if(role==='host'){net.send({t:'hello',mode,secs,cat:catFor(),game:GM,name:$('n0').value});start()}
   else{$('msg').textContent='Verbunden – warte auf Spielstart …';ui()}
 }
 function lost(){
@@ -1011,9 +1156,11 @@ function restoreLocal(){
 function onMsg(m){
   if(!m||!net)return;
   switch(m.t){
-    case 'hello':mode=m.mode;secs=m.secs;netCat=m.cat||null;$('secs').value=String(secs);$('n0').value=m.name;score=[0,0];starter=0;start();net.send({t:'name',v:$('n1').value});break;
+    case 'hello':setGame(m.game);mode=m.mode;secs=m.secs;netCat=m.cat||null;$('secs').value=String(secs);$('n0').value=m.name;score=[0,0];starter=0;start();net.send({t:'name',v:$('n1').value});break;
     case 'name':$('n'+(1-net.me)).value=m.v;ui();break;
-    case 'cfg':mode=m.mode;secs=m.secs;netCat=m.cat||null;$('secs').value=String(secs);if(!over)ask();else ui();break;
+    case 'cfg':mode=m.mode;secs=m.secs;netCat=m.cat||null;$('secs').value=String(secs);if((m.game||'c4')!==GM){setGame(m.game);start()}else if(!over)ask();else ui();break;
+    case 'shot':if(GM==='bs'&&!over&&turn!==net.me&&fleets[net.me]&&!shots[net.me][m.i]){const res=bsResolve(net.me,m.i);net.send({t:'res',...res});unlocked=false;bsAfter(res)}break;
+    case 'res':if(GM==='bs'&&bsPend){bsMark(1-net.me,m);bsAfter(m)}break;
     case 'task':if(!over&&turn===net.me)task(m.c);break;
     case 'move':play(m.x,true);break;
     case 'st':remoteTxt=m.txt;if(!ch||ch.type!=='duel')msg.textContent=m.txt;break;
@@ -1042,18 +1189,20 @@ window.addEventListener('pagehide',()=>{if(net)try{net.send({t:'bye'})}catch(e){
 
 /* ---------- Startmenü: lokal/online → Gegner → Formate ---------- */
 let menuFirst=true,after='local',pend=null,pendCpu=null,prevN1=null;
-const STEPS=['mStart','mLoc','mOnline','mFormat','mCat'];
+const STEPS=['mGame','mStart','mLoc','mOnline','mFormat','mCat'];
+let pendGame=GM;
 function step(id){STEPS.forEach(k=>$(k).hidden=k!==id);$('mErr').textContent='';$('mFErr').textContent='';
   $('mFormBack').hidden=after==='reopen';$('mFormBack').dataset.back=after==='host'?'mOnline':'mLoc';
-  $('menu').setAttribute('aria-labelledby',{mStart:'menuT',mLoc:'mLocT',mFormat:'mFormT',mCat:'mCatT'}[id]||'');
+  $('menu').setAttribute('aria-labelledby',{mGame:'mGameT',mStart:'menuT',mLoc:'mLocT',mFormat:'mFormT',mCat:'mCatT'}[id]||'');
   if(id==='mFormat')drawFormats();if(id==='mCat')drawCat();
   const f=$(id).querySelector('.mopt[aria-pressed=true]:not(:disabled)')||$(id).querySelector('.mopt:not(:disabled)');f&&f.focus()}
 function drawFormats(){
-  const cpu=after==='local'?pendCpu!==null:vsCpu;
+  const cpu=after==='local'?pendCpu!==null:vsCpu,bs=(after==='reopen'?GM:pendGame)==='bs';
+  $('clsSub').textContent=bs?'Nur Schiffe versenken, ohne Aufgaben':'Nur Vier gewinnt, ohne Aufgaben';
   document.querySelectorAll('#menuG .mopt').forEach(b=>{const m=b.dataset.m;
-    const dis=m==='duel'&&cpu;b.disabled=dis;
+    const dis=m==='duel'&&(cpu||bs);b.disabled=dis;
     b.setAttribute('aria-pressed',String(!dis&&(m?pend.includes(m):pend.length===0&&pend.cls===true)));
-    if(m==='duel')b.querySelector('span').textContent=dis?'Nicht gegen den Computer':'Airhockey, Pong, Tauziehen – wer gewinnt, wirft'});
+    if(m==='duel')b.querySelector('span').textContent=dis?(bs?'Nicht bei Schiffe versenken':'Nicht gegen den Computer'):'Airhockey, Pong, Tauziehen – wer gewinnt, wirft'});
   const mc=myCat();$('ownSub').textContent=mc?(mc.name.endsWith('Kataloge')?mc.name:'„'+mc.name+'“')+' · '+mc.qs.length+(mc.qs.length===1?' Frage':' Fragen'):CL.list.length?'Keiner angehakt – Kataloge verwalten':'Katalog hochladen – die KI macht Fragen daraus';
 }
 function openMenu(first){
@@ -1061,13 +1210,14 @@ function openMenu(first){
   if(!first){stopQ();ui()}
   $('menuX').hidden=!!first;$('menu').hidden=false;
   if(online()){after='reopen';pend=mode.slice();pend.cls=!mode.length;step('mFormat')}
-  else step('mStart');
+  else{pendGame=GM;step('mGame')}
 }
 function closeMenu(){
   $('menu').hidden=true;$('menuB').focus({preventScroll:true});
   if(!over)ask();else ui();
 }
 function newPend(){pend=mode.filter(m=>MODES.includes(m));pend.cls=!mode.length&&!menuFirst}
+document.querySelectorAll('#mGame .mopt').forEach(b=>b.onclick=()=>{pendGame=b.dataset.g;step('mStart')});
 $('mLocal').onclick=()=>step('mLoc');
 $('mOnl').onclick=()=>step('mOnline');
 $('m2p').onclick=()=>{after='local';pendCpu=null;newPend();step('mFormat')};
@@ -1091,11 +1241,12 @@ function setCpu(on,lv){
 }
 $('mGo').onclick=()=>{
   const cpu=after==='local'&&pendCpu!==null;
-  const sel=pend.filter(m=>!(m==='duel'&&(cpu||(after==='reopen'&&vsCpu))));
+  const bs=(after==='reopen'?GM:pendGame)==='bs';
+  const sel=pend.filter(m=>!(m==='duel'&&(cpu||bs||(after==='reopen'&&vsCpu))));
   if(!sel.length&&!pend.cls){$('mFErr').textContent='Bitte mindestens ein Format wählen.';return}
   mode=sel;saveM();sendCfg();$('menu').hidden=true;
-  if(after==='local'){setCpu(cpu,pendCpu);start()}
-  else if(after==='host'){if(vsCpu)setCpu(false);stopQ();ui();hostGame();$('net').scrollIntoView({block:'nearest'})}
+  if(after==='local'){setGame(pendGame);setCpu(cpu,pendCpu);start()}
+  else if(after==='host'){setGame(pendGame);if(vsCpu)setCpu(false);bsNew();stopQ();ui();hostGame();$('net').scrollIntoView({block:'nearest'})}
   else if(!over)ask();else ui()};
 $('catOpen').onclick=()=>step('mCat');
 /* ---------- Fragenkatalog hochladen ---------- */
@@ -1208,7 +1359,7 @@ $('menuB').onclick=()=>openMenu(false);
 $('menuX').onclick=closeMenu;
 document.addEventListener('keydown',e=>{if($('menu').hidden)return;e.stopImmediatePropagation();if(e.key==='Enter'&&e.target.id==='catTopic'){e.preventDefault();$('catGo').click();return}if(e.key==='Escape'&&!menuFirst)closeMenu()},true);
 
-hover(3);start();
+setGame(GM);hover(3);start();
 if(/^#[A-Za-z0-9]{4}$/.test(location.hash)){$('codeIn').value=location.hash.slice(1).toUpperCase();joinGame(location.hash.slice(1))}
 else{stopQ();ui();openMenu(true)}
 }
