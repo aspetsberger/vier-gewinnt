@@ -118,6 +118,9 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
 #catTopic{width:100%;font:17px Fredoka,sans-serif;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
 .cex{font-size:14px;color:var(--muted);margin:6px 0 0}
 .cex .mlink{margin:0;padding:4px 0;min-height:32px;font-size:14px}
+.mtime{margin-top:14px}
+.mtimeh{font-size:13px;color:var(--muted)}
+.ch.notime .chbar{visibility:hidden}
 .mh3{font-size:18px;margin:18px 0 4px;font-weight:600}
 .clist{list-style:none;margin:6px 0 0;padding:0}
 .clist li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line)}
@@ -188,6 +191,10 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
       <button class="mopt" type="button" data-m="own" aria-pressed="false"><b>📚 Eigene Fragen</b><span id="ownSub">Katalog hochladen – die KI macht Fragen daraus</span></button>
     </div>
     <button class="mlink" type="button" id="catOpen">📚 Fragenkataloge verwalten, hochladen, teilen</button>
+    <div class="mset mtime">
+      <label>⏱️ Zeit für Fragen und Mathe<select id="mSecs"><option value="0">Ohne Zeit</option><option value="10">10 s</option><option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></label>
+      <span class="mtimeh">Minispiele haben immer ihre eigene kurze Zeit.</span>
+    </div>
     <p class="merr" id="mFErr"></p>
     <div class="mgo"><button class="btn main" type="button" id="mGo">Los geht’s!</button></div>
     <button class="mback" type="button" id="mFormBack">← Zurück</button>
@@ -423,7 +430,7 @@ select.btn{appearance:none;padding:0 16px}
   <button class="btn main" id="neu">Neue Runde</button>
   <button class="btn" id="undo" disabled>Rückgängig</button>
   <button class="btn" id="reset">Punkte zurücksetzen</button>
-  <select class="btn" id="secs" aria-label="Zeit pro Frage"><option value="10">⏱️ 10 s</option><option value="15">⏱️ 15 s</option><option value="20">⏱️ 20 s</option><option value="30">⏱️ 30 s</option></select>
+  <select class="btn" id="secs" aria-label="Zeit pro Frage"><option value="0">⏱️ Ohne Zeit</option><option value="10">⏱️ 10 s</option><option value="15">⏱️ 15 s</option><option value="20">⏱️ 20 s</option><option value="30">⏱️ 30 s</option><option value="45">⏱️ 45 s</option><option value="60">⏱️ 60 s</option></select>
 </div>
 <p class="hint">Spalte antippen oder Tasten 1–7 · ← → und Enter · Z = rückgängig. Der Verlierer fängt die nächste Runde an. Mit „☰ Menü“ wechselt ihr Spielart und Formate.<br>📝 Deutsch: Frage beantworten (Tasten A–D oder 1–4). 🎯 Minispiele: Balken stoppen, Ziele treffen, Tic-Tac-Toe, Reaktionstest, Farbfolge, Zahlen 1–8 (Leertaste = Stopp). 🧮 Mathe: Ergebnis eintippen. Falsch oder zu langsam = Zug verloren. Sind mehrere Formate gewählt, wird vor jedem Zug zufällig eins gezogen.<br>⚔️ Duell: Beide spielen gegeneinander (Airhockey, Pong, Reaktionsduell, Tauziehen) – wer gewinnt, wirft. Rot unten bzw. W A S D / A, Gelb oben bzw. Pfeiltasten / L.<br>🚢 Schiffe versenken: Jeder platziert 2 Schiffe (3 und 2 Felder) in einem 6×6-Meer. Schieß einmal – danach kommt eine Aufgabe: geschafft = ein zweiter Schuss (höchstens 2 pro Zug), sonst ist der andere dran. Wer zuerst alle Schiffe versenkt, gewinnt. Ohne Aufgaben (Klassisch) wird abwechselnd geschossen.<br>🌐 Online: Der Ersteller ist Rot und wählt Spiel und Formate. Jeder löst seine Aufgaben auf dem eigenen Gerät, Duelle laufen live.</p>
 </div>
@@ -445,7 +452,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const MODES=['duel','skill','math','deu','own'];
 let GM=load('vg4g')==='bs'?'bs':'c4',fleets=[null,null],shots=[[],[]],bsPend=false,bsFl=-1,phase='play',plc=null,placeQ=[],remReady=false,bsN=0;const BS_MAX=2;
 let mode=[],vsCpu=false,cpuLv=1,cpuT=null,secs=20,ch=null,unlocked=true,tTimer=null,raf=0,dead=0,dur=0,wait=null;
-const ms=load('vg4q');if(ms){if(Array.isArray(ms.mode))mode=ms.mode.filter(m=>MODES.includes(m));if([10,15,20,30].includes(ms.secs))secs=ms.secs}
+const ms=load('vg4q');if(ms){if(Array.isArray(ms.mode))mode=ms.mode.filter(m=>MODES.includes(m));if([0,10,15,20,30,45,60].includes(ms.secs))secs=ms.secs}
 
 /* Fragen aus dem Skriptum: [Thema, Frage, richtig, falsch, falsch, falsch] */
 /* Deutsch-Fragen: [Thema, Frage, richtig, falsch, falsch, falsch] – vorläufige Beispiele */
@@ -804,7 +811,7 @@ function task(c){
   if(type==='quiz'){
     const q=normQ(nextQ(ch.src)),ans=[0,1,2,3].sort(()=>Math.random()-.5);
     ch.q=q;ch.order=ans;ch.sel=[false,false,false,false];
-    if(q.mc)t=Math.round(secs*1.5);
+    if(q.mc&&secs)t=Math.round(secs*1.5);
     $('chTopic').textContent=(ch.src==='own'?'📚 ':'📝 Deutsch · ')+q.t;
     body.innerHTML=`<p class="qq">${esc(q.f)}</p>${q.mc?'<p class="mch">☑️ Multiple Choice: alle richtigen Antworten wählen (eine oder mehrere), dann „Prüfen“.</p>':''}<div class="qa${q.mc?' mc':''}">${ans.map((a,i)=>`<button type="button" data-i="${i}"${q.mc?' aria-pressed="false"':''}><b>${'ABCD'[i]}</b><span>${esc(q.a[a])}</span></button>`).join('')}</div>${q.mc?'<div class="skrow"><button class="btn main" type="button" id="mcOk">Prüfen (Enter)</button></div>':''}`;
     body.querySelectorAll('.qa button').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
@@ -830,7 +837,7 @@ function task(c){
       if(ch.hits>=ch.need)pass('🎯 Getroffen!');else{ch.size=Math.max(34,ch.size-9);moveT()}};
     $('arena').onclick=()=>{if(ch&&!ch.done)fail('✗ Daneben','')};
   }else if(type==='ttt'){
-    t=Math.max(15,secs);ch.b=Array(9).fill(0);
+    t=Math.max(15,secs||30);ch.b=Array(9).fill(0);
     $('chTopic').textContent='🎯 Geschick: Tic-Tac-Toe';
     body.innerHTML=`<p class="sk">Du bist ✕ gegen den Computer (○). Sieg oder Unentschieden = weiter.</p><div class="ttt" id="ttt">${ch.b.map((_,i)=>`<button type="button" data-i="${i}" aria-label="Feld ${i+1}"></button>`).join('')}</div>`;
     $('ttt').querySelectorAll('button').forEach(b=>b.onclick=()=>tttPlay(+b.dataset.i));
@@ -869,7 +876,10 @@ function task(c){
       if(Number(v)===ch.m.r)pass('✓ Richtig!');else fail('✗ Falsch','richtig: '+ch.m.r)};
     try{$('mIn').focus({preventScroll:true})}catch(e){}
   }
-  dur=t*1000;dead=Date.now()+dur;tick();tTimer=setInterval(tick,100);
+  const timed=!(secs===0&&(type==='quiz'||type==='math'));
+  $('ch').classList.toggle('notime',!timed);
+  if(timed){dur=t*1000;dead=Date.now()+dur;tick();tTimer=setInterval(tick,100)}
+  else{$('chSec').textContent='ohne Zeit';$('chFill').style.width='100%'}
   ui();
   if(online())net.send({t:'st',txt:'⏳ '+name(turn)+busyText[type]});
 }
@@ -1287,7 +1297,7 @@ let pendGame=GM;
 function step(id){STEPS.forEach(k=>$(k).hidden=k!==id);$('mErr').textContent='';$('mFErr').textContent='';
   $('mFormBack').hidden=after==='reopen';$('mFormBack').dataset.back=after==='host'?'mOnline':'mLoc';
   $('menu').setAttribute('aria-labelledby',{mGame:'mGameT',mStart:'menuT',mLoc:'mLocT',mFormat:'mFormT',mCat:'mCatT'}[id]||'');
-  if(id==='mFormat')drawFormats();if(id==='mCat')drawCat();
+  if(id==='mFormat'){drawFormats();$('mSecs').value=String(secs)}if(id==='mCat')drawCat();
   const f=$(id).querySelector('.mopt[aria-pressed=true]:not(:disabled)')||$(id).querySelector('.mopt:not(:disabled)');f&&f.focus()}
 function drawFormats(){
   const cpu=after==='local'?pendCpu!==null:vsCpu,bs=(after==='reopen'?GM:pendGame)==='bs';
@@ -1337,7 +1347,7 @@ $('mGo').onclick=()=>{
   const bs=(after==='reopen'?GM:pendGame)==='bs';
   const sel=pend.filter(m=>!(m==='duel'&&(cpu||bs||(after==='reopen'&&vsCpu))));
   if(!sel.length&&!pend.cls){$('mFErr').textContent='Bitte mindestens ein Format wählen.';return}
-  mode=sel;saveM();sendCfg();$('menu').hidden=true;
+  mode=sel;secs=+$('mSecs').value;$('secs').value=String(secs);saveM();sendCfg();$('menu').hidden=true;
   if(after==='local'){setGame(pendGame);setCpu(cpu,pendCpu);start()}
   else if(after==='host'){setGame(pendGame);if(vsCpu)setCpu(false);bsNew();stopQ();ui();hostGame();$('net').scrollIntoView({block:'nearest'})}
   else if(!over)ask();else ui()};
