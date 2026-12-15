@@ -471,8 +471,17 @@ const saveCL=()=>save('vg4cats',CL);
 function myCat(){const on=CL.list.filter(c=>c.on);if(!on.length)return null;return{name:on.length===1?on[0].name:on.length+' Kataloge',qs:on.flatMap(c=>c.qs)}}
 function curCat(){return online()&&net.role!=='host'?netCat:myCat()}
 function pool(k){return k==='own'?((curCat()&&curCat().qs)||[]):Q}
-const decks={};
-function nextQ(k){const P=pool(k);let d=decks[k];if(!d||!d.length||d.src!==P){d=P.map((_,i)=>i);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}d.src=P;decks[k]=d}return P[d.pop()]}
+/* Fragenstapel: jede Frage kommt einmal dran, erst dann wird neu gemischt (auch über Neuladen hinweg) */
+const decks=load('vg4deck')||{};
+const qKey=q=>q[1]+'\u241f'+q[2];
+function nextQ(k){
+  const P=pool(k),byKey=new Map(P.map(q=>[qKey(q),q]));
+  let d=(decks[k]||[]).filter(x=>byKey.has(x));          // nur Fragen, die es noch gibt
+  if(!d.length){d=[...byKey.keys()];for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+    const last=decks[k+'_last'];if(d.length>1&&d[d.length-1]===last)[d[0],d[d.length-1]]=[d[d.length-1],d[0]]} // nicht dieselbe Frage zweimal hintereinander
+  const key=d.pop();decks[k]=d;decks[k+'_last']=key;save('vg4deck',decks);
+  return byKey.get(key);
+}
 
 board.innerHTML=Array.from({length:W},(_,x)=>`<button class="col" data-x="${x}" aria-label="Spalte ${x+1}">${Array.from({length:H},(_,y)=>`<div class="c" id="c${x}${y}"></div>`).join('')}</button>`).join('');
 const cols=[...board.children];
