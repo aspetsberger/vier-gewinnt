@@ -704,7 +704,7 @@ function runCanvasDuel(G){
     const dt=Math.min(.033,(now-last)/1000)||.016;last=now;
     if(host){
       const ev=G.step(st,dt,now,inp.get);
-      if(ev>=0){st.sc[ev]++;st.flash=G.word+' für '+name(ev)+'!';if(st.sc[ev]>=3||now>end)return fin(ev);G.reset(st,1-ev,now)}
+      if(ev>=0){st.sc[ev]++;st.flash=G.word+' für '+name(ev)+'!';if(st.sc[ev]>=(G.win||1)||now>end)return fin(ev);G.reset(st,1-ev,now)}
       const left=end-now;
       if(left<=0&&st.sc[0]!==st.sc[1])return fin(st.sc[0]>st.sc[1]?0:1);
       st.clock=left>0?Math.ceil(left/1000)+' s':G.golden;
@@ -720,7 +720,7 @@ function halfScores(ctx,sc,a,b){
   ctx.fillStyle=a;ctx.fillText(sc[0],LW/2,LH*.75);
   ctx.translate(LW/2,LH*.25);ctx.rotate(Math.PI);ctx.fillStyle=b;ctx.fillText(sc[1],0,0);ctx.restore();
 }
-const HOCKEY={title:'🏒 Airhockey – 3 Tore gewinnen',word:'TOR',golden:'Golden Goal',ink:'#1c2233',mr:7,pr:4.2,gw:40,
+const HOCKEY={title:'🏒 Airhockey – das erste Tor gewinnt',word:'TOR',golden:'Golden Goal',ink:'#1c2233',mr:7,pr:4.2,gw:40,
   info:o=>o?'Zieh deinen Schläger (unten) – mit Finger, Maus oder W A S D / Pfeiltasten. Schieß den Puck ins gegnerische Tor!':'Rot unten (ziehen oder W A S D) · Gelb oben (ziehen oder Pfeiltasten) · Schieß den Puck ins Tor des Gegners!',
   init(now){const st={M:[{x:50,y:LH*.85,vx:0,vy:0},{x:50,y:LH*.15,vx:0,vy:0}],P:{x:50,y:70,vx:0,vy:0},sc:[0,0],pause:0,flash:'',clock:''};this.reset(st,Math.random()<.5?0:1,now);return st},
   reset(st,lost,now){st.P={x:50,y:lost===0?LH*.62:LH*.38,vx:0,vy:0};st.pause=now+800},
@@ -769,7 +769,7 @@ const HOCKEY={title:'🏒 Airhockey – 3 Tore gewinnen',word:'TOR',golden:'Gold
     ctx.fillStyle='#1c2233';ctx.beginPath();ctx.arc(st.P.x,st.P.y,pr,0,7);ctx.fill();
   }
 };
-const PONG={title:'🏓 Pong – 3 Punkte gewinnen',word:'Punkt',golden:'Entscheidungspunkt',ink:'#fff',pw:24,ph:3,br:2,
+const PONG={title:'🏓 Pong – der erste Punkt gewinnt',word:'Punkt',golden:'Entscheidungspunkt',ink:'#fff',pw:24,ph:3,br:2,
   info:o=>o?'Dein Schläger ist unten – Finger, Maus oder A / D bzw. ← / →. Lass den Ball nicht durch!':'Rot unten (ziehen oder A / D) · Gelb oben (ziehen oder ← / →) · Lass den Ball nicht durch!',
   init(now){const st={X:[50,50],B:{x:50,y:70,vx:0,vy:0},spd:0,sc:[0,0],pause:0,flash:'',clock:''};this.reset(st,Math.random()<.5?0:1,now);return st},
   reset(st,to,now){st.spd=LH*.62;const a=(Math.random()-.5)*.9,dir=to===0?1:-1;st.B={x:50,y:LH/2,vx:Math.sin(a)*st.spd,vy:Math.cos(a)*st.spd*dir};st.pause=now+800},
