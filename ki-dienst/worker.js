@@ -19,6 +19,28 @@ const MAX_Q = 40;
 const FILE_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
 
 const hits = new Map(); // grobe Bremse pro IP (gilt je Server-Instanz)
+const API = 'https://generativelanguage.googleapis.com/v1beta';
+const FALLBACK = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
+let known = null, knownAt = 0;
+
+// Liste der Modelle, die dieser Schlüssel nutzen darf; die eingestellte zuerst.
+async function modelList(env) {
+  const first = (env.GEMINI_MODEL || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!known || Date.now() - knownAt > 6 * 3600e3) {
+    try {
+      const r = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': env.GEMINI_KEY } });
+      const j = r.ok ? await r.json() : {};
+      const names = (j.models || [])
+        .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map((m) => String(m.name || '').replace(/^models\//, ''))
+        .filter((n) => /flash/i.test(n) && !/image|tts|audio|live|thinking|exp|embed|preview/i.test(n));
+      // Lite zuerst (meist größeres Gratis-Kontingent), dann Neuere vor Älteren
+      names.sort((a, b) => (/lite/.test(b) - /lite/.test(a)) || b.localeCompare(a, 'en', { numeric: true }));
+      if (names.length) { known = names; knownAt = Date.now(); }
+    } catch {}
+  }
+  return [...new Set([...first, ...FALLBACK, ...(known || [])])];
+}
 
 const PROMPT = (count) => `Du erstellst Multiple-Choice-Fragen für ein Quiz-Spiel.
 Untersuche zuerst, was das Material ist, und handle danach:
@@ -102,32 +124,37 @@ export default {
     if (text) parts.push({ text: 'MATERIAL:\n' + text });
     if (file) parts.push({ inline_data: { mime_type: file.mime, data: file.data } });
 
-    const model = env.GEMINI_MODEL || 'gemini-flash-lite-latest';
     const payload = JSON.stringify({
       contents: [{ role: 'user', parts }],
       generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.4 },
     });
-    let r;
-    for (let tr = 0; tr < 3; tr++) { // bei Überlastung (500/503) kurz warten und nochmal
-      if (tr) await new Promise((z) => setTimeout(z, 1500 * tr));
+    // Erst das eingestellte Modell, bei Überlastung andere kostenlose Flash-Modelle.
+    const tried = [];
+    let r = null, last = 0;
+    for (const model of await modelList(env)) {
+      if (tried.length >= 4) break;
+      tried.push(model);
       try {
-        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        r = await fetch(`${API}/models/${encodeURIComponent(model)}:generateContent`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
           body: payload,
         });
-      } catch {
-        if (tr === 2) return out({ fehler: 'Die KI ist gerade nicht erreichbar. Bitte später nochmal.' }, 502);
-        continue;
-      }
-      if (r.status !== 500 && r.status !== 503) break;
+      } catch { r = null; last = 0; continue; }
+      last = r.status;
+      if (r.ok) break;
+      console.log('Gemini', model, r.status, (await r.text()).slice(0, 200));
+      if (r.status === 400 || r.status === 401 || r.status === 403) break; // Anfrage/Schlüssel falsch: anderes Modell hilft nicht
+      r = null;
+      await new Promise((z) => setTimeout(z, 400));
     }
-    if (r.status === 500 || r.status === 503) return out({ fehler: 'Die KI ist gerade überlastet. Bitte in ein paar Minuten nochmal versuchen.' }, 503);
-    if (r.status === 429) return out({ fehler: 'Das kostenlose KI-Kontingent ist für heute aufgebraucht. Bitte morgen nochmal probieren.' }, 429);
+    if (!r) {
+      if (last === 429) return out({ fehler: 'Das kostenlose KI-Kontingent ist für heute aufgebraucht. Bitte morgen nochmal probieren.' }, 429);
+      if (last === 0) return out({ fehler: 'Die KI ist gerade nicht erreichbar. Bitte später nochmal.' }, 502);
+      return out({ fehler: 'Die KI ist gerade überlastet. Bitte in ein paar Minuten nochmal versuchen.' }, 503);
+    }
     if (!r.ok) {
-      const detail = (await r.text()).slice(0, 300);
-      console.log('Gemini-Fehler', r.status, detail);
-      return out({ fehler: `Die KI hat einen Fehler gemeldet (${r.status}).` }, 502);
+      return out({ fehler: r.status === 400 ? 'Die KI konnte mit diesem Material nichts anfangen (vielleicht ist die Datei beschädigt).' : 'Der KI-Schlüssel wird abgelehnt – bitte GEMINI_KEY in Cloudflare prüfen.' }, 502);
     }
 
     let data;

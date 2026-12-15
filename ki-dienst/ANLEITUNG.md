@@ -45,7 +45,7 @@ Unter „Variables and Secrets“ kannst du als **Text**-Variable einstellen:
 
 | Name | Wofür | Standard |
 |---|---|---|
-| `GEMINI_MODEL` | anderes Gemini-Modell, falls Google Namen ändert (aktuelle Namen stehen in AI Studio) | `gemini-flash-lite-latest` |
+| `GEMINI_MODEL` | Modell, das zuerst versucht wird (mehrere mit Komma). Ist es überlastet, weicht der Dienst automatisch auf andere kostenlose Flash-Modelle aus. | `gemini-flash-lite-latest` |
 | `PER_HOUR` | Anfragen pro Gerät und Stunde | `6` |
 | `ALLOWED_ORIGINS` | welche Seiten den Dienst nutzen dürfen (mit Komma getrennt) | `https://aspetsberger.github.io` |
 
@@ -55,3 +55,12 @@ Unter „Variables and Secrets“ kannst du als **Text**-Variable einstellen:
 
 - Im kostenlosen Angebot darf Google eingeschickte Texte zur Verbesserung seiner Dienste verwenden. Spieler sollten also keine privaten oder vertraulichen Unterlagen hochladen.
 - Fertige Fragenlisten im Format `Frage | richtig | falsch | falsch | falsch` (eine Frage pro Zeile) übernimmt das Spiel auch ohne KI.
+
+## Den Dienst aktualisieren
+
+Wenn sich `worker.js` hier im Repository ändert, läuft bei Cloudflare noch die alte Fassung, bis du sie ersetzt:
+
+1. Cloudflare-Dashboard → **Workers & Pages** → `vier-gewinnt-ki` → **„Edit code“**.
+2. Links den ganzen Code löschen.
+3. Die neue `worker.js` öffnen (https://github.com/aspetsberger/vier-gewinnt/blob/main/ki-dienst/worker.js), mit dem Kopier-Symbol kopieren und einfügen.
+4. **„Deploy“** klicken. Der Schlüssel `GEMINI_KEY` bleibt erhalten.
