@@ -75,11 +75,40 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
 .mnote{margin:14px 0 0;font-size:14px;color:var(--muted)}
 .mx{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:0;background:none;color:var(--muted);font-size:22px;cursor:pointer}
 .mx[hidden]{display:none}
+.mstep[hidden]{display:none}
+.mbig{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.mbig .mopt{padding:18px 16px}
+.mbig .mopt b{font-size:21px}
+.mjoin{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.mjoin input{width:7.5ch;font:700 20px Fredoka,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:center;padding:6px 8px;border-radius:12px;border:2px solid var(--muted);background:var(--bg);color:var(--ink);min-height:44px}
+.mjoin label{flex:1 1 100%;color:var(--muted)}
+.merr{margin:8px 0 0;font-size:14px;color:var(--red)}.merr:empty{display:none}
+.mback{margin-top:14px;background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;padding:8px 0;min-height:44px}
+.mback:hover{color:var(--ink)}
 </style>
 <section class="menu" id="menu" role="dialog" aria-modal="true" aria-labelledby="menuT" hidden>
   <div class="mbox">
     <button class="mx" id="menuX" type="button" aria-label="Menü schließen">✕</button>
-    <h2 id="menuT">Welches Format?</h2>
+    <div class="mstep" id="mStart">
+    <h2 id="menuT">Wie wollt ihr spielen?</h2>
+    <p>Zu zweit an diesem Gerät oder jeder auf seinem eigenen?</p>
+    <div class="mbig">
+      <button class="mopt" type="button" id="mLocal"><b>📱 Lokal</b><span>Zu zweit an einem Gerät, abwechselnd</span></button>
+      <button class="mopt" type="button" id="mOnl"><b>🌐 Online</b><span>Jeder auf seinem eigenen Gerät, per Code oder Link</span></button>
+    </div>
+    </div>
+    <div class="mstep" id="mOnline" hidden>
+    <h2>Online spielen</h2>
+    <p>Erstelle ein neues Spiel oder tritt mit einem Code bei.</p>
+    <div class="mbig">
+      <button class="mopt" type="button" id="mHost"><b>➕ Spiel erstellen</b><span>Du bist Rot und wählst das Format</span></button>
+    </div>
+    <form class="mjoin" id="mJoinF"><label for="mCode">… oder Code von deinem Mitspieler:</label><input id="mCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"><button class="btn main" type="submit">Beitreten</button></form>
+    <p class="merr" id="mErr"></p>
+    <button class="mback" type="button" data-back="mStart">← Zurück</button>
+    </div>
+    <div class="mstep" id="mFormat" hidden>
+    <h2 id="mFormT">Welches Format?</h2>
     <p>Such dir aus, was vor jedem Zug passiert.</p>
     <div class="mgrid" id="menuG">
       <button class="mopt" type="button" data-m="off"><b>🔴 Klassisch</b><span>Nur Vier gewinnt, ohne Aufgaben</span></button>
@@ -89,7 +118,8 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
       <button class="mopt" type="button" data-m="math"><b>🧮 Mathe</b><span>Erst rechnen, dann werfen</span></button>
       <button class="mopt" type="button" data-m="duel"><b>⚔️ Duell</b><span>Airhockey, Pong, Tauziehen – wer gewinnt, wirft</span></button>
     </div>
-    <p class="mnote">🌐 Online spielen? Format wählen, dann oben auf „Spiel erstellen“ tippen.</p>
+    <button class="mback" type="button" id="mFormBack">← Zurück</button>
+    </div>
   </div>
 </section>
 <section class="net" id="net" aria-live="polite">
@@ -919,7 +949,7 @@ function onMsg(m){
 }
 $('hostB').onclick=()=>hostGame();
 $('joinF').onsubmit=e=>{e.preventDefault();joinGame($('codeIn').value)};
-$('cancelB').onclick=()=>leave();
+$('cancelB').onclick=()=>{const was=online();leave();if(!was&&!ch&&!hist.length)openMenu(true)};
 $('leaveB').onclick=()=>leave();
 $('copyB').onclick=async()=>{const l=$('myLink').textContent;
   try{if(navigator.share){await navigator.share({title:'Vier gewinnt',text:'Spiel mit mir Vier gewinnt! Code: '+$('myCode').textContent,url:l});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -928,22 +958,36 @@ $('copyB').onclick=async()=>{const l=$('myLink').textContent;
 ['n0','n1'].forEach((id,i)=>$(id).addEventListener('input',()=>{if(online()&&i===net.me)net.send({t:'name',v:$(id).value})}));
 window.addEventListener('pagehide',()=>{if(net)try{net.send({t:'bye'})}catch(e){}});
 
-/* ---------- Startmenü: Format wählen ---------- */
-let menuFirst=true;
+/* ---------- Startmenü: lokal/online, dann Format ---------- */
+let menuFirst=true,after='local';
+function step(id){['mStart','mOnline','mFormat'].forEach(k=>$(k).hidden=k!==id);$('mErr').textContent='';
+  $('mFormBack').hidden=!menuFirst;$('mFormBack').dataset.back=after==='host'?'mOnline':'mStart';
+  $('menu').setAttribute('aria-labelledby',id==='mFormat'?'mFormT':id==='mStart'?'menuT':'');
+  const f=$(id).querySelector('.mopt.cur')||$(id).querySelector('.mopt');f&&f.focus()}
 function openMenu(first){
   menuFirst=!!first;
-  if(!first){stopQ();ui()}
-  document.querySelectorAll('.mopt').forEach(b=>b.classList.toggle('cur',!first&&b.dataset.m===mode));
+  if(!first){stopQ();ui();after='reopen'}
+  document.querySelectorAll('#menuG .mopt').forEach(b=>b.classList.toggle('cur',!first&&b.dataset.m===mode));
   $('menuX').hidden=!!first;$('menu').hidden=false;
-  (document.querySelector('.mopt.cur')||document.querySelector('.mopt')).focus();
+  step(first?'mStart':'mFormat');
 }
 function closeMenu(){
   $('menu').hidden=true;$('menuB').focus({preventScroll:true});
   if(!over)ask();else ui();
 }
+$('mLocal').onclick=()=>{after='local';step('mFormat')};
+$('mOnl').onclick=()=>step('mOnline');
+$('mHost').onclick=()=>{after='host';step('mFormat')};
+$('mJoinF').onsubmit=e=>{e.preventDefault();
+  const code=$('mCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length!==4){$('mErr').textContent='Bitte den 4-stelligen Code eingeben.';return}
+  $('menu').hidden=true;$('codeIn').value=code;joinGame(code)};
+document.querySelectorAll('.mback').forEach(b=>b.onclick=()=>step(b.dataset.back));
 $('menuG').onclick=e=>{const b=e.target.closest('.mopt');if(!b)return;
   mode=b.dataset.m;$('mode').value=mode;saveM();sendCfg();$('menu').hidden=true;
-  if(menuFirst)start();else if(!over)ask();else ui()};
+  if(after==='local')start();
+  else if(after==='host'){ui();hostGame();$('net').scrollIntoView({block:'nearest'})}
+  else if(!over)ask();else ui()};
 $('menuB').onclick=()=>openMenu(false);
 $('menuX').onclick=closeMenu;
 document.addEventListener('keydown',e=>{if($('menu').hidden)return;e.stopImmediatePropagation();if(e.key==='Escape'&&!menuFirst)closeMenu()},true);
