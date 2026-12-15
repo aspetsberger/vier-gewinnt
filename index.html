@@ -91,6 +91,18 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
 .mlv .mopt{align-items:center;text-align:center}
 .mgo{margin-top:14px;display:flex}
 .mgo .btn{flex:1;min-height:52px;font-size:19px}
+.mlink{margin-top:10px;background:none;border:0;color:var(--blue);font:inherit;font-weight:600;cursor:pointer;padding:8px 0;min-height:44px;text-align:left}
+:root[data-theme=dark] .mlink{color:#7fa8ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .mlink{color:#7fa8ff}}
+.mfile{display:flex;align-items:center;gap:10px;padding:14px;border:2px dashed var(--muted);border-radius:16px;cursor:pointer;min-height:56px}
+.mfile:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+.mfile input{position:absolute;opacity:0;width:1px;height:1px}
+#catTxt{width:100%;margin-top:10px;font:15px/1.4 Fredoka,sans-serif;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.mstat{margin:10px 0 0;font-weight:600}.mstat:empty{display:none}
+.mstat.bad{color:var(--red)}
+.cprev{margin:8px 0 0;padding:0;list-style:none;font-size:14px;color:var(--muted)}
+.cprev li{padding:6px 0;border-top:1px solid var(--line)}
+.cprev b{color:var(--ink);font-weight:600}
 .mback{margin-top:14px;background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;padding:8px 0;min-height:44px}
 .mback:hover{color:var(--ink)}
 </style>
@@ -138,10 +150,22 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
       <button class="mopt" type="button" data-m="skill" aria-pressed="false"><b>🎯 Minispiele</b><span>Geschick: Balken, Ziele, Reaktion …</span></button>
       <button class="mopt" type="button" data-m="math" aria-pressed="false"><b>🧮 Mathe</b><span>Erst rechnen, dann werfen</span></button>
       <button class="mopt" type="button" data-m="deu" aria-pressed="false"><b>📝 Deutsch</b><span>Rechtschreibung, Grammatik, Wortschatz</span></button>
+      <button class="mopt" type="button" data-m="own" aria-pressed="false"><b>📚 Eigene Fragen</b><span id="ownSub">Katalog hochladen – die KI macht Fragen daraus</span></button>
     </div>
+    <button class="mlink" type="button" id="catOpen">📚 Fragenkatalog hochladen oder ändern</button>
     <p class="merr" id="mFErr"></p>
     <div class="mgo"><button class="btn main" type="button" id="mGo">Los geht’s!</button></div>
     <button class="mback" type="button" id="mFormBack">← Zurück</button>
+    </div>
+    <div class="mstep" id="mCat" hidden>
+    <h2 id="mCatT">Eigener Fragenkatalog</h2>
+    <p>Lade Fragen oder Lernstoff hoch – die KI macht daraus Quizfragen mit je 4 Antworten. Geht mit fertigen Fragen (mit oder ohne Antworten), Skripten und Fotos von Seiten.</p>
+    <label class="mfile"><input type="file" id="catFile" accept=".pdf,.txt,.csv,.md,image/png,image/jpeg,image/webp"><span>📎</span><span id="catFileN">Datei wählen (PDF, Foto oder Textdatei)</span></label>
+    <textarea id="catTxt" rows="5" placeholder="… oder Text hier einfügen"></textarea>
+    <div class="mgo"><button class="btn main" type="button" id="catGo">✨ Fragen erstellen</button></div>
+    <p class="mstat" id="catSt" aria-live="polite"></p>
+    <div id="catPrev"></div>
+    <button class="mback" type="button" data-back="mFormat">← Zurück zu den Formaten</button>
     </div>
   </div>
 </section>
@@ -303,7 +327,7 @@ if(st){score=st.score||score;if(st.n)[0,1].forEach(i=>$('n'+i).value=st.n[i]||$(
 const persist=()=>{if(!online()&&!vsCpu)save('vg4',{score,n:[$('n0').value,$('n1').value]})};
 const name=p=>$('n'+p).value.trim()||(p?'Gelb':'Rot');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MODES=['duel','skill','math','deu'];
+const MODES=['duel','skill','math','deu','own'];
 let mode=[],vsCpu=false,cpuLv=1,cpuT=null,secs=20,ch=null,unlocked=true,tTimer=null,raf=0,dead=0,dur=0,wait=null;
 const ms=load('vg4q');if(ms){if(Array.isArray(ms.mode))mode=ms.mode.filter(m=>MODES.includes(m));if([10,15,20,30].includes(ms.secs))secs=ms.secs}
 
@@ -323,8 +347,13 @@ const Q=[
 ['Wortschatz','Was ist ein Synonym für „beginnen“?','anfangen','aufhören','beenden','verlassen'],
 ['Wortschatz','Was ist das Gegenteil von „großzügig“?','geizig','freundlich','reich','fleißig'],
 ];
-let deck=[];
-function nextQ(){if(!deck.length){deck=Q.map((_,i)=>i);for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}}return Q[deck.pop()]}
+/* Eigener Fragenkatalog: {name, qs:[[Thema, Frage, richtig, falsch, falsch, falsch]]} */
+const AI_URL=''; // Adresse des KI-Dienstes (Cloudflare Worker), z. B. https://vier-gewinnt-ki.NAME.workers.dev
+let myCat=load('vg4cat'),netCat=null;
+function curCat(){return online()&&net.role!=='host'?netCat:myCat}
+function pool(k){return k==='own'?((curCat()&&curCat().qs)||[]):Q}
+const decks={};
+function nextQ(k){const P=pool(k);let d=decks[k];if(!d||!d.length||d.src!==P){d=P.map((_,i)=>i);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}d.src=P;decks[k]=d}return P[d.pop()]}
 
 board.innerHTML=Array.from({length:W},(_,x)=>`<button class="col" data-x="${x}" aria-label="Spalte ${x+1}">${Array.from({length:H},(_,y)=>`<div class="c" id="c${x}${y}"></div>`).join('')}</button>`).join('');
 const cols=[...board.children];
@@ -335,7 +364,7 @@ function start(){
   ui();ask();
 }
 function cell(x,row){return $('c'+x+(H-1-row))}
-const busyText={quiz:' beantwortet die Deutsch-Frage …',bar:' stoppt den Balken …',tgt:' zielt …',ttt:' spielt Tic-Tac-Toe …',react:' wartet auf Grün …',simon:' merkt sich die Farben …',seq:' sucht die Zahlen …',math:' rechnet …'};
+const busyText={quiz:' beantwortet die Frage …',bar:' stoppt den Balken …',tgt:' zielt …',ttt:' spielt Tic-Tac-Toe …',react:' wartet auf Grün …',simon:' merkt sich die Farben …',seq:' sucht die Zahlen …',math:' rechnet …'};
 function ui(){
   [0,1].forEach(i=>{$('p'+i).classList.toggle('on',!over&&turn===i);$('s'+i).textContent=score[i]});
   $('undo').disabled=!hist.length||online();
@@ -444,7 +473,7 @@ $('reset').onclick=()=>{if(online())net.send({t:'reset'});score=[0,0];starter=0;
 ['n0','n1'].forEach(id=>$(id).addEventListener('input',()=>{persist();ui()}));
 
 /* ---------- Aufgaben vor jedem Zug ---------- */
-function cats(){return mode.filter(c=>!(c==='duel'&&vsCpu))}
+function cats(){return mode.filter(c=>!(c==='duel'&&vsCpu)&&!(c==='own'&&!pool('own').length))}
 function locked(){return cats().length>0&&!unlocked}
 function stopQ(){clearTimeout(cpuT);cpuT=null;if(ch)clearTimeout(ch.to);clearInterval(tTimer);clearTimeout(wait);cancelAnimationFrame(raf);tTimer=null;wait=null;raf=0;ch=null;$('ch').hidden=true}
 function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1))}
@@ -477,15 +506,15 @@ function ask(){
 function task(c){
   stopQ();unlocked=false;
   const SK=['bar','tgt','ttt','react','simon','seq'];
-  let type=c==='math'?'math':c==='deu'?'quiz':nextSk(SK);
-  ch={type,done:false};
+  let type=c==='math'?'math':(c==='deu'||c==='own')?'quiz':nextSk(SK);
+  ch={type,done:false,src:c};
   const box=$('ch'),body=$('chBody');box.hidden=false;box.className='ch '+(turn?'y':'r');
   $('chWho').textContent=name(turn);
   let t=secs;
   if(type==='quiz'){
-    const q=nextQ(),ans=[0,1,2,3].sort(()=>Math.random()-.5);
+    const q=nextQ(ch.src),ans=[0,1,2,3].sort(()=>Math.random()-.5);
     ch.q=q;ch.order=ans;
-    $('chTopic').textContent='📝 Deutsch · '+q[0];
+    $('chTopic').textContent=(ch.src==='own'?'📚 ':'📝 Deutsch · ')+q[0];
     body.innerHTML=`<p class="qq">${esc(q[1])}</p><div class="qa">${ans.map((a,i)=>`<button type="button" data-i="${i}"><b>${'ABCD'[i]}</b><span>${esc(q[2+a])}</span></button>`).join('')}</div>`;
     body.querySelectorAll('.qa button').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
   }else if(type==='bar'){
@@ -850,7 +879,8 @@ function fail(why,sol){
 }
 $('secs').value=String(secs);
 const saveM=()=>save('vg4q',{mode,secs});
-const sendCfg=()=>{if(online()&&net.role==='host')net.send({t:'cfg',mode,secs})};
+const catFor=()=>mode.includes('own')&&myCat?myCat:null;
+const sendCfg=()=>{if(online()&&net.role==='host')net.send({t:'cfg',mode,secs,cat:catFor()})};
 $('secs').onchange=()=>{secs=+$('secs').value;saveM();sendCfg();if(ch&&!ch.done&&!over)ask()};
 
 /* ---------- Online: zwei Geräte über WebRTC (PeerJS) ---------- */
@@ -891,7 +921,7 @@ function connected(c,role){
   $('secs').disabled=$('menuB').disabled=role!=='host';
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
   stopQ();score=[0,0];starter=0;lastDu=[];
-  if(role==='host'){net.send({t:'hello',mode,secs,name:$('n0').value});start()}
+  if(role==='host'){net.send({t:'hello',mode,secs,cat:catFor(),name:$('n0').value});start()}
   else{$('msg').textContent='Verbunden – warte auf Spielstart …';ui()}
 }
 function lost(){
@@ -914,9 +944,9 @@ function restoreLocal(){
 function onMsg(m){
   if(!m||!net)return;
   switch(m.t){
-    case 'hello':mode=m.mode;secs=m.secs;$('secs').value=String(secs);$('n0').value=m.name;score=[0,0];starter=0;start();net.send({t:'name',v:$('n1').value});break;
+    case 'hello':mode=m.mode;secs=m.secs;netCat=m.cat||null;$('secs').value=String(secs);$('n0').value=m.name;score=[0,0];starter=0;start();net.send({t:'name',v:$('n1').value});break;
     case 'name':$('n'+(1-net.me)).value=m.v;ui();break;
-    case 'cfg':mode=m.mode;secs=m.secs;$('secs').value=String(secs);if(!over)ask();else ui();break;
+    case 'cfg':mode=m.mode;secs=m.secs;netCat=m.cat||null;$('secs').value=String(secs);if(!over)ask();else ui();break;
     case 'task':if(!over&&turn===net.me)task(m.c);break;
     case 'move':play(m.x,true);break;
     case 'st':remoteTxt=m.txt;if(!ch||ch.type!=='duel')msg.textContent=m.txt;break;
@@ -945,11 +975,11 @@ window.addEventListener('pagehide',()=>{if(net)try{net.send({t:'bye'})}catch(e){
 
 /* ---------- Startmenü: lokal/online → Gegner → Formate ---------- */
 let menuFirst=true,after='local',pend=null,pendCpu=null,prevN1=null;
-const STEPS=['mStart','mLoc','mOnline','mFormat'];
+const STEPS=['mStart','mLoc','mOnline','mFormat','mCat'];
 function step(id){STEPS.forEach(k=>$(k).hidden=k!==id);$('mErr').textContent='';$('mFErr').textContent='';
   $('mFormBack').hidden=after==='reopen';$('mFormBack').dataset.back=after==='host'?'mOnline':'mLoc';
-  $('menu').setAttribute('aria-labelledby',{mStart:'menuT',mLoc:'mLocT',mFormat:'mFormT'}[id]||'');
-  if(id==='mFormat')drawFormats();
+  $('menu').setAttribute('aria-labelledby',{mStart:'menuT',mLoc:'mLocT',mFormat:'mFormT',mCat:'mCatT'}[id]||'');
+  if(id==='mFormat')drawFormats();if(id==='mCat')drawCat();
   const f=$(id).querySelector('.mopt[aria-pressed=true]:not(:disabled)')||$(id).querySelector('.mopt:not(:disabled)');f&&f.focus()}
 function drawFormats(){
   const cpu=after==='local'?pendCpu!==null:vsCpu;
@@ -957,6 +987,7 @@ function drawFormats(){
     const dis=m==='duel'&&cpu;b.disabled=dis;
     b.setAttribute('aria-pressed',String(!dis&&(m?pend.includes(m):pend.length===0&&pend.cls===true)));
     if(m==='duel')b.querySelector('span').textContent=dis?'Nicht gegen den Computer':'Airhockey, Pong, Tauziehen – wer gewinnt, wirft'});
+  $('ownSub').textContent=myCat?'„'+myCat.name+'“ · '+myCat.qs.length+' Fragen':'Katalog hochladen – die KI macht Fragen daraus';
 }
 function openMenu(first){
   menuFirst=!!first;
@@ -981,6 +1012,7 @@ $('mJoinF').onsubmit=e=>{e.preventDefault();
   $('menu').hidden=true;if(vsCpu)setCpu(false);$('codeIn').value=code;joinGame(code)};
 document.querySelectorAll('.mback').forEach(b=>b.onclick=()=>step(b.dataset.back));
 $('menuG').onclick=e=>{const b=e.target.closest('.mopt');if(!b||b.disabled)return;const m=b.dataset.m;
+  if(m==='own'&&!myCat){step('mCat');return}
   if(!m){pend.length=0;pend.cls=true}
   else{pend.cls=false;const k=pend.indexOf(m);if(k>=0)pend.splice(k,1);else pend.push(m)}
   drawFormats();$('mFErr').textContent=''};
@@ -998,6 +1030,69 @@ $('mGo').onclick=()=>{
   if(after==='local'){setCpu(cpu,pendCpu);start()}
   else if(after==='host'){if(vsCpu)setCpu(false);stopQ();ui();hostGame();$('net').scrollIntoView({block:'nearest'})}
   else if(!over)ask();else ui()};
+$('catOpen').onclick=()=>step('mCat');
+/* ---------- Fragenkatalog hochladen ---------- */
+let catBusy=false;
+function drawCat(){
+  $('catSt').textContent='';$('catSt').className='mstat';
+  $('catPrev').innerHTML=myCat?`<p>Aktueller Katalog: <b>${esc(myCat.name)}</b> (${myCat.qs.length} Fragen) <button class="mlink" type="button" id="catDel">Löschen</button></p>`:'';
+  const d=$('catDel');if(d)d.onclick=()=>{myCat=null;try{localStorage.removeItem('vg4cat')}catch(e){}const k=pend.indexOf('own');if(k>=0)pend.splice(k,1);drawCat()};
+}
+$('catFile').onchange=()=>{const f=$('catFile').files[0];$('catFileN').textContent=f?f.name:'Datei wählen (PDF, Foto oder Textdatei)'};
+function catMsg(t,bad){$('catSt').textContent=t;$('catSt').className='mstat'+(bad?' bad':'')}
+function parseList(txt){ // fertige Liste: Frage | richtig | falsch | falsch | falsch
+  const qs=[];
+  for(const l of txt.split(/\r?\n/)){const f=l.split(/\s*[|;\t]\s*/).map(x=>x.trim()).filter(Boolean);
+    if(f.length>=6)qs.push([f[0].slice(0,30),f[1],f[2],f[3],f[4],f[5]]);else if(f.length===5)qs.push(['Eigene Fragen',...f])}
+  return qs.length>=3?qs:null;
+}
+const readAs=(f,how)=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r[how](f)});
+async function shrinkImg(f){ // Handyfotos verkleinern
+  const url=URL.createObjectURL(f);
+  try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+    const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return{mime:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}}
+  finally{URL.revokeObjectURL(url)}
+}
+function useCat(name,qs,how){
+  myCat={name:String(name||'Eigener Katalog').slice(0,40),qs};save('vg4cat',myCat);
+  if(!pend.includes('own')){pend.push('own');pend.cls=false}
+  drawCat();
+  catMsg(`✓ ${qs.length} Fragen ${how} – „Eigene Fragen“ ist ausgewählt.`);
+  $('catPrev').insertAdjacentHTML('beforeend','<ul class="cprev">'+qs.slice(0,3).map(q=>`<li><b>${esc(q[1])}</b><br>✓ ${esc(q[2])}</li>`).join('')+(qs.length>3?`<li>… und ${qs.length-3} weitere</li>`:'')+'</ul>');
+  $('catFile').value='';$('catFileN').textContent='Datei wählen (PDF, Foto oder Textdatei)';$('catTxt').value='';
+}
+$('catGo').onclick=async()=>{
+  if(catBusy)return;
+  const f=$('catFile').files[0];let text=$('catTxt').value.trim(),file=null;
+  try{
+    if(f){
+      if(f.size>15e6)return catMsg('Die Datei ist zu groß (höchstens 15 MB, PDFs höchstens 4 MB).',true);
+      if(/\.(txt|csv|md)$/i.test(f.name)||f.type.startsWith('text/'))text=(await readAs(f,'readAsText')).trim()+(text?'\n'+text:'');
+      else if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>4.4e6)return catMsg('Das PDF ist zu groß (höchstens etwa 4 MB). Tipp: nur die wichtigen Seiten speichern.',true);
+        file={mime:'application/pdf',data:(await readAs(f,'readAsDataURL')).split(',')[1]}}
+      else if(f.type.startsWith('image/'))file=await shrinkImg(f);
+      else if(/\.docx?$/i.test(f.name))return catMsg('Word-Dateien gehen leider nicht direkt – bitte in Word „Speichern unter → PDF“ wählen und das PDF hochladen.',true);
+      else return catMsg('Dieser Dateityp geht nicht. Erlaubt: PDF, Foto (JPG/PNG) oder Textdatei.',true);
+    }
+  }catch(e){return catMsg('Die Datei konnte nicht gelesen werden.',true)}
+  if(!text&&!file)return catMsg('Bitte eine Datei wählen oder Text einfügen.',true);
+  if(text&&!file){const qs=parseList(text);if(qs)return useCat('Eigene Liste',qs,'übernommen (ohne KI)')}
+  if(!AI_URL)return catMsg('Der KI-Dienst ist noch nicht eingerichtet. Fertige Fragen gehen schon jetzt – eine pro Zeile: Frage | richtig | falsch | falsch | falsch',true);
+  catBusy=true;$('catGo').disabled=true;catMsg('✨ Die KI erstellt Fragen … das dauert meist 10–40 Sekunden.');
+  try{
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
+    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,60000),file,anzahl:20}),signal:ctl.signal});
+    clearTimeout(to);
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!Array.isArray(j.fragen))return catMsg(j.fehler||'Das hat nicht geklappt. Bitte nochmal versuchen.',true);
+    const qs=j.fragen.map(q=>[q.thema,q.frage,q.richtig,...q.falsch]).filter(q=>q.length===6&&q.every(x=>typeof x==='string'&&x));
+    if(!qs.length)return catMsg('Aus diesem Material konnten keine Fragen erstellt werden.',true);
+    useCat(j.titel,qs,'erstellt');
+  }catch(e){catMsg(e.name==='AbortError'?'Die KI hat zu lange gebraucht. Bitte mit weniger Material nochmal versuchen.':'Keine Verbindung zum KI-Dienst. Internet prüfen und nochmal versuchen.',true)}
+  finally{catBusy=false;$('catGo').disabled=false}
+};
 $('menuB').onclick=()=>openMenu(false);
 $('menuX').onclick=closeMenu;
 document.addEventListener('keydown',e=>{if($('menu').hidden)return;e.stopImmediatePropagation();if(e.key==='Escape'&&!menuFirst)closeMenu()},true);

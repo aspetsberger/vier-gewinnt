@@ -1,0 +1,147 @@
+/*
+ * Vier gewinnt – KI-Dienst für eigene Fragenkataloge (Cloudflare Worker)
+ *
+ * Nimmt Lernstoff oder einen Fragenkatalog entgegen (Text, PDF oder Foto),
+ * lässt Gemini daraus Multiple-Choice-Fragen erstellen und gibt sie als JSON zurück.
+ * Der Gemini-Schlüssel bleibt hier geheim und steht nie im Spiel selbst.
+ *
+ * Einstellungen im Cloudflare-Dashboard (Worker → Settings → Variables and Secrets):
+ *   GEMINI_KEY       (Secret, Pflicht)   Schlüssel aus Google AI Studio
+ *   GEMINI_MODEL     (Text, optional)    Modellname, Standard: gemini-flash-lite-latest
+ *   ALLOWED_ORIGINS  (Text, optional)    erlaubte Seiten, mit Komma getrennt,
+ *                                        Standard: https://aspetsberger.github.io
+ *   PER_HOUR         (Text, optional)    Anfragen pro Gerät und Stunde, Standard: 6
+ */
+
+const MAX_TEXT = 60000;              // Zeichen
+const MAX_FILE_B64 = 6 * 1024 * 1024; // ~4,5 MB Datei
+const MAX_Q = 40;
+const FILE_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
+
+const hits = new Map(); // grobe Bremse pro IP (gilt je Server-Instanz)
+
+const PROMPT = (count) => `Du erstellst Multiple-Choice-Fragen für ein Quiz-Spiel.
+Untersuche zuerst, was das Material ist, und handle danach:
+1. Fragen MIT Antworten: Übernimm Fragen und richtige Antworten möglichst wörtlich. Erfinde je 3 plausible, aber eindeutig falsche Antworten.
+2. Nur Fragen ohne Antworten: Übernimm die Fragen und ergänze die richtige und 3 falsche Antworten.
+3. Lernstoff (Skript, Text, Notizen, Foto einer Seite): Erstelle selbst ${count} Fragen, die das Wichtigste abprüfen.
+Bei 1 und 2 nimm alle Fragen aus dem Material, höchstens ${MAX_Q}.
+Regeln:
+- Schreib in der Sprache des Materials.
+- Antworten kurz (höchstens etwa 80 Zeichen), falsche Antworten ähnlich lang und im selben Stil wie die richtige.
+- Genau eine Antwort ist richtig. Keine Antworten wie „Alle genannten“ oder „Keine davon“.
+- Jede Frage muss ohne das Material verständlich sein (nicht „laut Text …“).
+- "thema" ist ein Stichwort mit 1–3 Wörtern, "titel" ein kurzer Name für den ganzen Katalog.
+- Erfinde keine Fakten, die nicht im Material stehen oder nicht allgemein gesichert sind.
+Wenn das Material leer oder unbrauchbar ist, gib eine leere Fragenliste zurück.`;
+
+const SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    titel: { type: 'STRING' },
+    fragen: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          thema: { type: 'STRING' },
+          frage: { type: 'STRING' },
+          richtig: { type: 'STRING' },
+          falsch: { type: 'ARRAY', items: { type: 'STRING' } },
+        },
+        required: ['thema', 'frage', 'richtig', 'falsch'],
+      },
+    },
+  },
+  required: ['titel', 'fragen'],
+};
+
+export default {
+  async fetch(req, env) {
+    const allowed = (env.ALLOWED_ORIGINS || 'https://aspetsberger.github.io')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    const origin = req.headers.get('Origin') || '';
+    const ok = allowed.includes(origin);
+    const cors = {
+      'Access-Control-Allow-Origin': ok ? origin : allowed[0],
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Max-Age': '86400',
+      Vary: 'Origin',
+    };
+    const out = (obj, status = 200) =>
+      new Response(JSON.stringify(obj), { status, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
+
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (req.method === 'GET') return out({ ok: true, dienst: 'Vier gewinnt KI-Dienst' });
+    if (req.method !== 'POST') return out({ fehler: 'Nur POST erlaubt.' }, 405);
+    if (!ok) return out({ fehler: 'Diese Seite darf den Dienst nicht verwenden.' }, 403);
+    if (!env.GEMINI_KEY) return out({ fehler: 'Der KI-Dienst ist noch nicht fertig eingerichtet (Schlüssel fehlt).' }, 500);
+
+    // grobe Bremse pro Gerät
+    const ip = req.headers.get('CF-Connecting-IP') || 'x';
+    const now = Date.now(), perHour = +env.PER_HOUR || 6;
+    const list = (hits.get(ip) || []).filter((t) => now - t < 3600e3);
+    if (list.length >= perHour) return out({ fehler: `Zu viele Anfragen – bitte in einer Stunde nochmal (höchstens ${perHour} pro Stunde).` }, 429);
+
+    let body;
+    try { body = await req.json(); } catch { return out({ fehler: 'Ungültige Anfrage.' }, 400); }
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const file = body.file && typeof body.file === 'object' ? body.file : null;
+    const count = Math.min(MAX_Q, Math.max(5, parseInt(body.anzahl, 10) || 20));
+    if (!text && !file) return out({ fehler: 'Kein Material mitgeschickt.' }, 400);
+    if (text.length > MAX_TEXT) return out({ fehler: `Der Text ist zu lang (höchstens ${MAX_TEXT} Zeichen).` }, 413);
+    if (file) {
+      if (!FILE_TYPES.includes(file.mime)) return out({ fehler: 'Dateityp nicht unterstützt. Erlaubt: PDF, Foto (JPG/PNG/WebP) oder Text.' }, 415);
+      if (typeof file.data !== 'string' || file.data.length > MAX_FILE_B64) return out({ fehler: 'Die Datei ist zu groß (höchstens etwa 4 MB).' }, 413);
+    }
+    list.push(now); hits.set(ip, list);
+    if (hits.size > 5000) hits.clear();
+
+    const parts = [{ text: PROMPT(count) }];
+    if (text) parts.push({ text: 'MATERIAL:\n' + text });
+    if (file) parts.push({ inline_data: { mime_type: file.mime, data: file.data } });
+
+    const model = env.GEMINI_MODEL || 'gemini-flash-lite-latest';
+    let r;
+    try {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_KEY },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.4 },
+        }),
+      });
+    } catch {
+      return out({ fehler: 'Die KI ist gerade nicht erreichbar. Bitte später nochmal.' }, 502);
+    }
+    if (r.status === 429) return out({ fehler: 'Das kostenlose KI-Kontingent ist für heute aufgebraucht. Bitte morgen nochmal probieren.' }, 429);
+    if (!r.ok) {
+      const detail = (await r.text()).slice(0, 300);
+      console.log('Gemini-Fehler', r.status, detail);
+      return out({ fehler: `Die KI hat einen Fehler gemeldet (${r.status}).` }, 502);
+    }
+
+    let data;
+    try {
+      const j = await r.json();
+      const raw = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+      data = JSON.parse(raw);
+    } catch {
+      return out({ fehler: 'Die KI-Antwort war unbrauchbar. Bitte nochmal versuchen.' }, 502);
+    }
+
+    const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const fragen = (Array.isArray(data.fragen) ? data.fragen : [])
+      .map((f) => {
+        const falsch = [...new Set((Array.isArray(f.falsch) ? f.falsch : []).map((w) => clean(w, 160)))]
+          .filter((w) => w && w !== clean(f.richtig, 160)).slice(0, 3);
+        return { thema: clean(f.thema, 30) || 'Eigene Fragen', frage: clean(f.frage, 300), richtig: clean(f.richtig, 160), falsch };
+      })
+      .filter((f) => f.frage && f.richtig && f.falsch.length === 3)
+      .slice(0, MAX_Q);
+    if (!fragen.length) return out({ fehler: 'Aus diesem Material konnten keine Fragen erstellt werden.' }, 422);
+    return out({ titel: clean(data.titel, 40) || 'Eigener Katalog', fragen });
+  },
+};
