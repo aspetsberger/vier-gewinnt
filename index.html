@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vier gewinnt</title>
-<meta name="claude:search" content="Vier gewinnt für zwei Spieler – an einem Gerät oder online über zwei Geräte per Code oder Link: abwechselnd rote und gelbe Steine in ein blaues Gitter mit sieben Spalten werfen. Vor jedem Zug muss eine Multiple-Choice-Frage zu Strömungslehre und Wärmetransport beantwortet oder ein Geschicklichkeits-Minispiel (Balken stoppen, Ziele treffen, Tic-Tac-Toe gegen den Computer, Reaktionstest, Farbfolge merken, Zahlen der Reihe nach) gegen die Uhr bestanden werden. Im Duell-Modus spielen beide direkt gegeneinander Airhockey, Pong, Reaktionsduell oder Tauziehen – wer gewinnt, wirft den nächsten Stein. Mit Fallanimation, Rückgängig, Punktestand und optionalem Mathe-Modus. Auch bekannt als Connect Four.">
+<meta name="claude:search" content="Vier gewinnt – lokal zu zweit, gegen den Computer (leicht, mittel, schwer) oder online über zwei Geräte per Code oder Link: abwechselnd rote und gelbe Steine in ein blaues Gitter mit sieben Spalten werfen. Im Startmenü wählt man ein oder mehrere Formate: Klassisch, Duell (Airhockey, Pong, Reaktionsduell, Tauziehen), Minispiele (Balken stoppen, Ziele treffen, Tic-Tac-Toe, Reaktionstest, Farbfolge, Zahlen der Reihe nach), Mathe und Deutsch-Fragen. Auch bekannt als Connect Four.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -83,6 +83,14 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
 .mjoin input{width:7.5ch;font:700 20px Fredoka,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:center;padding:6px 8px;border-radius:12px;border:2px solid var(--muted);background:var(--bg);color:var(--ink);min-height:44px}
 .mjoin label{flex:1 1 100%;color:var(--muted)}
 .merr{margin:8px 0 0;font-size:14px;color:var(--red)}.merr:empty{display:none}
+.mopt[aria-pressed=true]{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,var(--bg))}
+.mopt[aria-pressed=true] b::after{content:" ✓";color:var(--blue)}
+.mopt:disabled{opacity:.45;cursor:not-allowed}
+.mlab{margin:16px 0 8px;font-weight:600}
+.mlv{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mlv .mopt{align-items:center;text-align:center}
+.mgo{margin-top:14px;display:flex}
+.mgo .btn{flex:1;min-height:52px;font-size:19px}
 .mback{margin-top:14px;background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;padding:8px 0;min-height:44px}
 .mback:hover{color:var(--ink)}
 </style>
@@ -93,9 +101,23 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
     <h2 id="menuT">Wie wollt ihr spielen?</h2>
     <p>Zu zweit an diesem Gerät oder jeder auf seinem eigenen?</p>
     <div class="mbig">
-      <button class="mopt" type="button" id="mLocal"><b>📱 Lokal</b><span>Zu zweit an einem Gerät, abwechselnd</span></button>
+      <button class="mopt" type="button" id="mLocal"><b>📱 Lokal</b><span>An diesem Gerät – zu zweit oder gegen den Computer</span></button>
       <button class="mopt" type="button" id="mOnl"><b>🌐 Online</b><span>Jeder auf seinem eigenen Gerät, per Code oder Link</span></button>
     </div>
+    </div>
+    <div class="mstep" id="mLoc" hidden>
+    <h2 id="mLocT">Gegen wen?</h2>
+    <p>Spielt zu zweit oder fordere den Computer heraus.</p>
+    <div class="mbig">
+      <button class="mopt" type="button" id="m2p"><b>👥 Zu zweit</b><span>Abwechselnd an einem Gerät</span></button>
+    </div>
+    <p class="mlab">🤖 Gegen den Computer – du bist Rot:</p>
+    <div class="mlv">
+      <button class="mopt" type="button" data-lv="0"><b>Leicht</b></button>
+      <button class="mopt" type="button" data-lv="1"><b>Mittel</b></button>
+      <button class="mopt" type="button" data-lv="2"><b>Schwer</b></button>
+    </div>
+    <button class="mback" type="button" data-back="mStart">← Zurück</button>
     </div>
     <div class="mstep" id="mOnline" hidden>
     <h2>Online spielen</h2>
@@ -108,16 +130,17 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
     <button class="mback" type="button" data-back="mStart">← Zurück</button>
     </div>
     <div class="mstep" id="mFormat" hidden>
-    <h2 id="mFormT">Welches Format?</h2>
-    <p>Such dir aus, was vor jedem Zug passiert.</p>
+    <h2 id="mFormT">Welche Formate?</h2>
+    <p>Du kannst mehrere wählen – vor jedem Zug wird zufällig eins davon gezogen.</p>
     <div class="mgrid" id="menuG">
-      <button class="mopt" type="button" data-m="off"><b>🔴 Klassisch</b><span>Nur Vier gewinnt, ohne Aufgaben</span></button>
-      <button class="mopt" type="button" data-m="mix"><b>🔀 Quiz + Geschick</b><span>Abwechselnd Frage oder Minispiel</span></button>
-      <button class="mopt" type="button" data-m="quiz"><b>📚 Nur Quiz</b><span>Fragen zu Strömungslehre &amp; Wärme</span></button>
-      <button class="mopt" type="button" data-m="skill"><b>🎯 Nur Geschick</b><span>Balken, Ziele, Reaktion …</span></button>
-      <button class="mopt" type="button" data-m="math"><b>🧮 Mathe</b><span>Erst rechnen, dann werfen</span></button>
-      <button class="mopt" type="button" data-m="duel"><b>⚔️ Duell</b><span>Airhockey, Pong, Tauziehen – wer gewinnt, wirft</span></button>
+      <button class="mopt" type="button" data-m="" aria-pressed="false"><b>🔴 Klassisch</b><span>Nur Vier gewinnt, ohne Aufgaben</span></button>
+      <button class="mopt" type="button" data-m="duel" aria-pressed="false"><b>⚔️ Duell</b><span>Airhockey, Pong, Tauziehen – wer gewinnt, wirft</span></button>
+      <button class="mopt" type="button" data-m="skill" aria-pressed="false"><b>🎯 Minispiele</b><span>Geschick: Balken, Ziele, Reaktion …</span></button>
+      <button class="mopt" type="button" data-m="math" aria-pressed="false"><b>🧮 Mathe</b><span>Erst rechnen, dann werfen</span></button>
+      <button class="mopt" type="button" data-m="deu" aria-pressed="false"><b>📝 Deutsch</b><span>Rechtschreibung, Grammatik, Wortschatz</span></button>
     </div>
+    <p class="merr" id="mFErr"></p>
+    <div class="mgo"><button class="btn main" type="button" id="mGo">Los geht’s!</button></div>
     <button class="mback" type="button" id="mFormBack">← Zurück</button>
     </div>
   </div>
@@ -257,21 +280,13 @@ select.btn{appearance:none;padding:0 16px}
 .hint{text-align:center;color:var(--muted);font-size:14px;margin-top:14px}
 </style>
 <div class="ctl">
-  <button class="btn" id="menuB" type="button">☰ Format</button>
+  <button class="btn" id="menuB" type="button">☰ Menü</button>
   <button class="btn main" id="neu">Neue Runde</button>
   <button class="btn" id="undo" disabled>Rückgängig</button>
   <button class="btn" id="reset">Punkte zurücksetzen</button>
-  <select class="btn" id="mode" aria-label="Aufgabe vor jedem Zug">
-    <option value="mix">🔀 Quiz + Geschick</option>
-    <option value="quiz">📚 Nur Quiz</option>
-    <option value="skill">🎯 Nur Geschick</option>
-    <option value="math">🧮 Mathe</option>
-    <option value="duel">⚔️ Duell: Airhockey, Pong …</option>
-    <option value="off">Ohne Aufgabe</option>
-  </select>
   <select class="btn" id="secs" aria-label="Zeit pro Frage"><option value="10">⏱️ 10 s</option><option value="15">⏱️ 15 s</option><option value="20">⏱️ 20 s</option><option value="30">⏱️ 30 s</option></select>
 </div>
-<p class="hint">Vor jedem Zug: Frage aus dem Skriptum „Strömungslehre &amp; Wärmetransport“ (Tasten A–D oder 1–4) oder ein Geschicklichkeits-Minispiel: Balken stoppen, Ziele treffen, Tic-Tac-Toe, Reaktionstest, Farbfolge merken, Zahlen 1–8 (Leertaste = Stopp/Reaktion). Falsch oder zu langsam = Zug verloren. · Spalte antippen oder Tasten 1–7 · ← → und Enter · Z = rückgängig. Der Verlierer fängt die nächste Runde an.<br>⚔️ Duell-Modus: Vor jedem Stein spielen beide gegeneinander (Airhockey, Pong, Reaktionsduell, Tauziehen) – wer gewinnt, wirft. Rot unten bzw. Tasten W A S D / A, Gelb oben bzw. Pfeiltasten / L. Auf dem Handy gegenüber sitzen und jeder tippt in seiner Hälfte.<br>🌐 Online: „Spiel erstellen“ und den Link oder Code schicken – der Ersteller ist Rot und wählt den Modus. Jeder löst seine Aufgaben auf dem eigenen Gerät, Duelle laufen live.</p>
+<p class="hint">Spalte antippen oder Tasten 1–7 · ← → und Enter · Z = rückgängig. Der Verlierer fängt die nächste Runde an. Mit „☰ Menü“ wechselt ihr Spielart und Formate.<br>📝 Deutsch: Frage beantworten (Tasten A–D oder 1–4). 🎯 Minispiele: Balken stoppen, Ziele treffen, Tic-Tac-Toe, Reaktionstest, Farbfolge, Zahlen 1–8 (Leertaste = Stopp). 🧮 Mathe: Ergebnis eintippen. Falsch oder zu langsam = Zug verloren. Sind mehrere Formate gewählt, wird vor jedem Zug zufällig eins gezogen.<br>⚔️ Duell: Beide spielen gegeneinander (Airhockey, Pong, Reaktionsduell, Tauziehen) – wer gewinnt, wirft. Rot unten bzw. W A S D / A, Gelb oben bzw. Pfeiltasten / L.<br>🌐 Online: Der Ersteller ist Rot und wählt die Formate. Jeder löst seine Aufgaben auf dem eigenen Gerät, Duelle laufen live.</p>
 </div>
 
 
@@ -285,102 +300,28 @@ const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return nu
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const st=load('vg4');
 if(st){score=st.score||score;if(st.n)[0,1].forEach(i=>$('n'+i).value=st.n[i]||$('n'+i).value)}
-const persist=()=>{if(!online())save('vg4',{score,n:[$('n0').value,$('n1').value]})};
+const persist=()=>{if(!online()&&!vsCpu)save('vg4',{score,n:[$('n0').value,$('n1').value]})};
 const name=p=>$('n'+p).value.trim()||(p?'Gelb':'Rot');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MODES=['mix','quiz','skill','math','duel','off'];
-let mode='mix',secs=20,ch=null,unlocked=true,tTimer=null,raf=0,dead=0,dur=0,wait=null;
-const ms=load('vg4q');if(ms){if(MODES.includes(ms.mode))mode=ms.mode;if([10,15,20,30].includes(ms.secs))secs=ms.secs}
-else{const old=load('vg4m');if(old&&old.on===false)mode='off'}
+const MODES=['duel','skill','math','deu'];
+let mode=[],vsCpu=false,cpuLv=1,cpuT=null,secs=20,ch=null,unlocked=true,tTimer=null,raf=0,dead=0,dur=0,wait=null;
+const ms=load('vg4q');if(ms){if(Array.isArray(ms.mode))mode=ms.mode.filter(m=>MODES.includes(m));if([10,15,20,30].includes(ms.secs))secs=ms.secs}
 
 /* Fragen aus dem Skriptum: [Thema, Frage, richtig, falsch, falsch, falsch] */
+/* Deutsch-Fragen: [Thema, Frage, richtig, falsch, falsch, falsch] – vorläufige Beispiele */
 const Q=[
-['Grundlagen','Was ist Wärmeenergie im Sinne der kinetischen Theorie?','Kinetische Energie der ungeordneten Atombewegung','Potentielle Energie im Schwerefeld','Energie der Elektronenhülle','Kinetische Energie der geordneten Strömung'],
-['Grundlagen','Wie viel sind 0 K in Grad Celsius?','−273,15 °C','−237,15 °C','−100 °C','0 °C'],
-['Grundlagen','Welche Fixpunkte definieren die Celsius-Skala?','Gefrier- und Siedepunkt von Wasser bei 1 atm','Siedepunkt von Wasser und Quecksilber','Absoluter Nullpunkt und Siedepunkt von Wasser','Tripelpunkt und kritischer Punkt von Wasser'],
-['Grundlagen','1 kcal entspricht …','4,186 kJ','1,0 kJ','41,86 kJ','0,4186 kJ'],
-['Grundlagen','Wie groß ist die Avogadro-Konstante N_A?','6,022·10²³ mol⁻¹','8,31 mol⁻¹','1,38·10⁻²³ mol⁻¹','6,022·10²⁶ mol⁻¹'],
-['Grundlagen','Wie groß ist die allgemeine Gaskonstante R?','8,31 J/(mol·K)','287 J/(mol·K)','6,022 J/(mol·K)','1,38 J/(mol·K)'],
-['Grundlagen','Wie viele Freiheitsgrade hat ein einatomiges ideales Gas?','f = 3 (Translation)','f = 5','f = 6','f = 7'],
-['Grundlagen','Was besagt die Regel von Dulong-Petit für Festkörper?','Molwärme ≈ 3R (f = 6)','Molwärme ≈ R/2','Molwärme ≈ 5R/2 (f = 5)','Molwärme hängt nur von der Dichte ab'],
-['Grundlagen','Ein 10 m langer Stahlstab (α = 12·10⁻⁶ 1/K) wird um 100 K erwärmt. Längenänderung?','12 mm','1,2 mm','120 mm','0,12 mm'],
-['Grundlagen','Welche Flüssigkeit aus der Tabelle dehnt sich bei Erwärmung am stärksten aus?','Ether (1,62·10⁻³ 1/K)','Wasser (0,21·10⁻³ 1/K)','Glyzerin (0,49·10⁻³ 1/K)','Quecksilber (0,18·10⁻³ 1/K)'],
-['Grundlagen','Welcher Feststoff hat den kleinsten Längenausdehnungskoeffizienten?','Quarzglas','Aluminium','Messing','Stahl, austenitisch'],
-['Grundlagen','Wofür braucht eine Heizungsanlage ein Ausdehnungsgefäß?','Das Wasser dehnt sich beim Erwärmen aus','Zur Erhöhung des Wirkungsgrads','Gegen Kavitation in der Pumpe','Um die Rohre zu kühlen'],
-['Druck','1 bar entspricht …','10⁵ Pa','10³ Pa','1013 Pa','10⁶ Pa'],
-['Druck','1 bar Druck entspricht ungefähr einer Wassersäule von …','10 m','1 m','76 cm','100 m'],
-['Druck','Der Standarddruck 1 atm beträgt …','1,01325 bar','1,0 bar','0,981 bar','10,13 bar'],
-['Druck','Hydrostatisches Grundgesetz:','p = p₀ + ρ·g·h','p = ρ·c²/2','p = F·A','p = p₀ − ρ·g/h'],
-['Druck','Hydraulisches Hebelgesetz der hydrostatischen Presse:','F₁/F₂ = A₁/A₂','F₁/F₂ = A₂/A₁','F₁·F₂ = A₁·A₂','F₁/F₂ = x₁/x₂'],
-['Druck','Bei der hydraulischen Presse ist der Kolbenweg x₂ des großen Kolbens …','x₂ = x₁·A₁/A₂ (kleiner)','x₂ = x₁·A₂/A₁ (größer)','gleich x₁','unabhängig von den Flächen'],
-['Druck','Wo liegt der Druckmittelpunkt h_D einer senkrechten Rechteckwand (Wasserhöhe H)?','Bei 2/3·H unter der Oberfläche','Bei H/2','Bei 1/3·H unter der Oberfläche','Am Boden'],
-['Auftrieb','Die Auftriebskraft eines eingetauchten Körpers entspricht …','der Gewichtskraft des verdrängten Fluids','der Gewichtskraft des Körpers','dem Druck an der Unterseite','der Masse des Körpers mal Fluiddichte'],
-['Auftrieb','Bei homogenen, völlig eingetauchten Körpern ist der Verdrängungsschwerpunkt …','identisch mit dem Körperschwerpunkt','immer oberhalb des Körperschwerpunkts','immer unterhalb des Körperschwerpunkts','an der Fluidoberfläche'],
-['Kinematik','Was beschreibt die Eulersche Betrachtungsweise?','Strömungsgrößen als Funktion von Ort und Zeit','Die Bahn eines einzelnen Fluidteilchens','Nur stationäre Strömungen','Nur kompressible Strömungen'],
-['Bernoulli','Bernoulli-Gleichung für stationäre, inkompressible, reibungsfreie Strömung:','p + ρ·c²/2 + ρ·g·z = konst.','p + ρ·c + g·z = konst.','p·c = konst.','p + c²/2 = ρ·g·z'],
-['Kontinuität','Kontinuitätsgleichung für inkompressible Strömung:','A₁·c₁ = A₂·c₂','A₁/c₁ = A₂/c₂','p₁·c₁ = p₂·c₂','c₁ = c₂'],
-['Kontinuität','Der Rohrdurchmesser halbiert sich. Wie ändert sich die Geschwindigkeit (inkompressibel)?','Sie vervierfacht sich','Sie verdoppelt sich','Sie halbiert sich','Sie bleibt gleich'],
-['Bernoulli','Was wird mit einem Prandtl-Rohr bzw. Staurohr gemessen?','Dynamischer Druck → Geschwindigkeit','Nur der statische Druck','Die Temperatur','Die Viskosität'],
-['Kavitation','Wann tritt Kavitation auf?','Wenn der statische Druck unter den Dampfdruck fällt','Wenn die Temperatur unter 0 °C fällt','Wenn Re > 2300','Wenn die Strömung laminar wird'],
-['Pumpen','Wofür steht NPSH?','Net Positive Suction Head – Druckreserve über dem Dampfdruck am Pumpeneintritt','Normal Pressure Static Head','Nominal Pump Speed per Hour','Net Power of Suction Head'],
-['Pumpen','Wie berechnet man die Pumpenantriebsleistung?','P = V̇·Δp/η','P = V̇·η/Δp','P = Δp/(V̇·η)','P = ṁ·c²'],
-['Pumpen','Der Betriebspunkt einer Pumpe ergibt sich aus …','dem Schnittpunkt von Pumpen- und Anlagenkennlinie','dem Maximum der Pumpenkennlinie','dem Nullpunkt der Anlagenkennlinie','dem Wirkungsgradmaximum allein'],
-['Pumpen','Zwei gleiche Pumpen in Serie: Was addiert sich?','Die Förderhöhen (bei gleichem Volumenstrom)','Die Volumenströme (bei gleicher Förderhöhe)','Die Wirkungsgrade','Nichts, die Kennlinie bleibt gleich'],
-['Pumpen','Zwei gleiche Pumpen parallel: Was addiert sich?','Die Volumenströme (bei gleicher Förderhöhe)','Die Förderhöhen (bei gleichem Volumenstrom)','Die Drehzahlen','Die Druckverluste'],
-['Pumpen','Affinitätsgesetz: Wie ändert sich die Förderhöhe H mit der Drehzahl n?','H ~ n²','H ~ n','H ~ n³','H ~ √n'],
-['Pumpen','Wie verläuft eine Rohrleitungs- bzw. Anlagenkennlinie (turbulent)?','Etwa quadratisch mit dem Volumenstrom','Linear fallend','Konstant','Exponentiell fallend'],
-['Viskosität','Newtonsches Reibungsgesetz:','τ = η·dc/dy','τ = ρ·c²','τ = η/ρ','τ = λ·ΔT/s'],
-['Viskosität','Kinematische Viskosität ν = …','η/ρ','η·ρ','ρ/η','η·g'],
-['Viskosität','Welcher Stoff hat die größte dynamische Viskosität?','Honig (≈10⁴ mPa·s)','Glycerin (1480 mPa·s)','Ethanol (1,19 mPa·s)','Quecksilber (1,55 mPa·s)'],
-['Reynolds','Die Reynoldszahl beschreibt das Verhältnis von …','Trägheitskräften zu Reibungskräften','Auftrieb zu Gewicht','Wärmeleitung zu Konvektion','Druck- zu Schwerkräften'],
-['Reynolds','Reynoldszahl einer Rohrströmung:','Re = c·d/ν','Re = ν·d/c','Re = c·ν/d','Re = ρ·d/η·c'],
-['Rohrströmung','Bis zu welcher Reynoldszahl gilt eine Rohrströmung als laminar?','Re < 2300','Re < 4000','Re < 10⁵','Re < 500'],
-['Rohrströmung','Ab welcher Reynoldszahl ist die Rohrströmung voll turbulent?','Re > 4000','Re > 230','Re > 1','Re > 10⁸'],
-['Rohrströmung','Form des Geschwindigkeitsprofils bei laminarer Rohrströmung?','Parabel (Hagen-Poiseuille)','Rechteck','Dreieck','Logarithmisch flach'],
-['Rohrströmung','Laminare Rohrströmung: Verhältnis Maximal- zu mittlerer Geschwindigkeit?','c_max = 2·c_m','c_max = c_m','c_max = 1,2·c_m','c_max = 4·c_m'],
-['Rohrströmung','Hagen-Poiseuille: Der Volumenstrom ist proportional zu …','d⁴','d²','d','d³'],
-['Rohrströmung','Rohrreibungszahl bei laminarer Strömung:','λ = 64/Re','λ = 0,3164/Re^0,25','λ = Re/64','λ = 16/Re²'],
-['Rohrströmung','Das turbulente Geschwindigkeitsprofil im Rohr ist im Vergleich zum laminaren …','völliger (flacher in der Mitte)','spitzer','identisch','asymmetrisch'],
-['Rohrströmung','Hydraulischer Durchmesser für nicht-runde Querschnitte:','d_h = 4·A/U','d_h = A/U','d_h = 2·U/A','d_h = √A'],
-['Rohrströmung','Wovon hängt die Rohrreibungszahl λ bei turbulenter Strömung ab?','Von Re und der relativen Wandrauigkeit k/d','Nur von der Rohrlänge','Nur von der Temperatur','Nur vom Druck'],
-['Grenzschicht','Für welche Reynoldszahlen gelten die Grenzschichtgleichungen?','Für große Reynoldszahlen','Nur für Re < 1','Nur für Re = 2300','Für alle Reynoldszahlen gleich gut'],
-['Grenzschicht','Wie ändert sich der statische Druck quer zur Grenzschicht?','Gar nicht – er wird von der Außenströmung aufgeprägt','Er steigt linear','Er fällt auf den Dampfdruck','Er schwankt periodisch'],
-['Grenzschicht','Warum haben Golfbälle Dimples?','Turbulente Grenzschicht haftet länger → spätere Ablösung → weniger Widerstand','Für mehr Reibung und Drall','Damit die Grenzschicht laminar bleibt','Um Gewicht zu sparen'],
-['Widerstand','Welche Bezugsfläche nimmt man für den c_w-Wert eines quer angeströmten Zylinders?','Die Stirnfläche bzw. projizierte Fläche','Die gesamte Oberfläche','Die Querschnittsfläche längs','Die benetzte Mantelfläche'],
-['Widerstand','Was erzeugt die Kármánsche Wirbelstraße hinter einem Zylinder?','Periodisches Ablösen von Wirbeln → instationäre Strömung','Eine laminare Nachlaufströmung','Kavitation','Eine Verringerung des Widerstands auf null'],
-['Widerstand','Der induzierte Widerstand entsteht durch …','Randwirbel an den Flügelenden tragender Flächen','Stoßwellen bei Überschall','Viskose Reibung an der Oberfläche','Übergänge Flügel-Rumpf'],
-['Widerstand','Womit lässt sich der induzierte Widerstand reduzieren?','Winglets','Dimples','Rauere Oberfläche','Größere Stirnfläche'],
-['Widerstand','Wann ist der Wellenwiderstand relevant?','Bei Überschallgeschwindigkeit','Bei sehr kleinen Re','Nur im Wasser','Bei laminarer Grenzschicht'],
-['Widerstand','Formwiderstand (Druckwiderstand) entsteht durch …','Druckunterschied zwischen Vorder- und Rückseite','Viskose Reibung an der Oberfläche','Wirbel an den Flügelenden','Stoßwellen'],
-['Widerstand','Interferenzwiderstand entsteht …','an Übergängen zwischen Bauteilen, z. B. Flügel-Rumpf','nur bei Überschall','in laminaren Rohrströmungen','durch Wärmestrahlung'],
-['Wärmeleitung','Fourier: Wärmestrom durch eine ebene Wand:','Q̇ = λ·A·ΔT/s','Q̇ = λ·s·ΔT/A','Q̇ = α·s/λ','Q̇ = A·ΔT/(λ·s)'],
-['Wärmeleitung','Wärmeleitwiderstand einer ebenen Wand und Einheit:','R_th = s/(λ·A) in K/W','R_th = λ·A/s in W/K','R_th = s·λ in m²K/W','R_th = A/s in m'],
-['Wärmeleitung','Wie verhalten sich die Wärmeleitwiderstände einer mehrschichtigen Wand?','Sie addieren sich (Reihenschaltung)','Die Kehrwerte addieren sich','Nur die größte Schicht zählt','Sie multiplizieren sich'],
-['Wärmeleitung','Faustregel für die Wärmeleitfähigkeit λ:','Metall > fester Nichtleiter > Flüssigkeit > Gas','Gas > Flüssigkeit > Metall','Flüssigkeit > Metall > Gas','Alle Stoffe ähnlich'],
-['Wärmeleitung','Was beschreibt das Wiedemann-Franz-Gesetz?','Zusammenhang von Wärme- und elektrischer Leitfähigkeit bei Metallen','Strahlung schwarzer Körper','Druckverlust in Rohren','Auftrieb in Fluiden'],
-['Wärmeleitung','Warum ist λ bei Holz richtungsabhängig?','Holz ist anisotrop','Holz ist ein Metall','Wegen des Drucks','λ ist bei Holz nicht richtungsabhängig'],
-['Wärmeleitung','Wand: λ = 1 W/(mK), s = 0,4 m, A = 120 m², ΔT = 27 K. Wärmestrom (nur Leitung)?','8100 W','3240 W','1296 W','27 000 W'],
-['Wärmeleitung','Wärmeleitwiderstand einer Rohrwand (Länge L):','R_th = ln(r₂/r₁)/(2π·λ·L)','R_th = (r₂−r₁)/(λ·L)','R_th = 2π·λ·L·ln(r₂/r₁)','R_th = r₂/(λ·r₁)'],
-['Wärmedurchgang','Der k-Wert (U-Wert) ist der …','Wärmedurchgangskoeffizient in W/(m²K)','Wärmeleitwiderstand in K/W','Wärmeübergang nur innen','Strahlungskoeffizient'],
-['Wärmedurchgang','Richtwert für k bei Gas/Gas-Wärmetauscher bei Normaldruck?','5 – 35 W/(m²K)','300 – 2000 W/(m²K)','150 – 500 W/(m²K)','5000 – 10 000 W/(m²K)'],
-['Rippen','Wann werden Rippen an Wärmeübertragern angebracht?','Bei kleinen Wärmeübergangszahlen, um die Fläche zu vergrößern','Bei sehr großen Wärmeübergangszahlen','Um den Druckverlust zu senken','Nur bei Strahlung'],
-['Rippen','Der Rippenwirkungsgrad ist das Verhältnis …','wirklicher zu idealem Wärmestrom (Rippe ganz auf Fußtemperatur)','Rippenfläche zu Grundfläche','Wärmestrom zu Antriebsleistung','Rippenlänge zu Rippendicke'],
-['Konvektion','Was ist Konvektion?','Wärmetransport mittels strömender Fluide','Wärmetransport durch elektromagnetische Wellen','Wärmeleitung in Festkörpern','Wärmespeicherung'],
-['Konvektion','Nusselt-Zahl:','Nu = α·L/λ','Nu = λ·L/α','Nu = c·L/ν','Nu = ν/a'],
-['Konvektion','Prandtl-Zahl:','Pr = ν/a','Pr = a/ν','Pr = α·L/λ','Pr = Gr·Re'],
-['Konvektion','Rayleigh-Zahl bei freier Konvektion:','Ra = Gr·Pr','Ra = Re·Pr','Ra = Nu/Pr','Ra = Gr/Re'],
-['Konvektion','Freie Konvektion wird angetrieben durch …','Dichteunterschiede infolge von Temperaturunterschieden','eine Pumpe oder einen Ventilator','Strahlung','Kavitation'],
-['Strahlung','Welche Aussage über Wärmestrahlung stimmt?','Sie ist nicht an ein Medium gebunden – auch im Vakuum möglich','Sie braucht immer Luft','Sie gibt es erst ab 100 °C','Sie ist reine Wärmeleitung'],
-['Strahlung','Stefan-Boltzmann: Der abgestrahlte Wärmestrom ist proportional zu …','T⁴ (T in Kelvin)','T² (T in °C)','T','√T'],
-['Strahlung','Strahlungskonstante des schwarzen Körpers C_s:','5,67 W/(m²K⁴)','9,81 W/(m²K⁴)','8,31 W/(m²K⁴)','1,38 W/(m²K⁴)'],
-['Strahlung','Welcher Wellenlängenbereich ist sichtbares Licht?','ca. 400 – 700 nm','ca. 4 – 7 nm','ca. 4 – 7 µm','ca. 400 – 700 µm'],
-['Strahlung','Wie stehen E-Feld, B-Feld und Ausbreitungsrichtung einer EM-Welle zueinander?','Alle senkrecht aufeinander (transversal)','E und B parallel','B parallel zur Ausbreitung','E parallel zur Ausbreitung'],
-['Strahlung','Maxwell: ∇·B = 0 bedeutet …','Das Magnetfeld ist quellenfrei – keine magnetischen Monopole','Ladungen sind Quellen des B-Feldes','Es gibt kein Magnetfeld im Vakuum','Das E-Feld ist wirbelfrei'],
-['Wärmetauscher','Was kennzeichnet einen Regenerator?','Dieselbe Heizfläche wird abwechselnd heiß und kalt durchströmt','Zwei Fluide sind ständig durch eine Wand getrennt','Er arbeitet nur mit Strahlung','Er hat keinen Wärmespeicher'],
-['Wärmetauscher','In einem Rekuperator werden die Fluide …','durch eine feste Wand getrennt','direkt gemischt','abwechselnd durch denselben Speicher geführt','gar nicht getrennt'],
-['Wärmetauscher','Vorteil eines U-Rohr-Wärmetauschers?','Nur ein fester Rohrboden, Bündel herausziehbar','Jedes Rohr hat denselben Radius','Beste Reinigung der Rohrinnenseite','Keine Druckverluste'],
-['Wärmetauscher','Ziel bei der Auslegung eines Wärmeaustauschers?','Geforderter Wärmestrom bei möglichst kleiner Fläche A','Möglichst große Fläche','Möglichst hoher Druckverlust','Möglichst große Temperaturdifferenz egal welche Kosten'],
-['Wärmetauscher','Plattenwärmetauscher: typischer Vorteil?','Erweiterbar durch Hinzufügen von Platten','Für beliebig hohe Drücke','Keine Dichtungen nötig','Unempfindlich gegen Verschmutzung jeder Art']
+['Rechtschreibung','Welches Wort ist richtig geschrieben?','Rhythmus','Rythmus','Rhytmus','Rythmuß'],
+['Rechtschreibung','Welches Wort ist richtig geschrieben?','Standard','Standart','Stanndard','Standarth'],
+['Rechtschreibung','Welche Schreibweise ist richtig?','Ich habe es dir gesagt, dass er kommt.','Ich habe es dir gesagt das er kommt.','Ich habe es dir gesagt, das er kommt.','Ich habe es dir gesagt dass, er kommt.'],
+['Rechtschreibung','Welches Wort schreibt man mit „ß“?','Straße','Fluss','Kuss','Schloss'],
+['Grammatik','Welcher Artikel passt? „___ Butter ist weich.“','Die','Der','Das','Den'],
+['Grammatik','Welcher Fall folgt auf „wegen“ (Standardsprache)?','Genitiv','Dativ','Akkusativ','Nominativ'],
+['Grammatik','Was ist die Mehrzahl von „Atlas“?','Atlanten','Atlasse','Atlasen','Atlässe'],
+['Grammatik','Welche Wortart ist „schnell“ in „Er läuft schnell“?','Adverb','Verb','Nomen','Artikel'],
+['Grammatik','Präteritum von „springen“ (ich)?','sprang','sprong','springte','sprung'],
+['Grammatik','Welcher Satz steht im Perfekt?','Ich habe gelesen.','Ich las.','Ich werde lesen.','Ich hatte gelesen.'],
+['Wortschatz','Was ist ein Synonym für „beginnen“?','anfangen','aufhören','beenden','verlassen'],
+['Wortschatz','Was ist das Gegenteil von „großzügig“?','geizig','freundlich','reich','fleißig'],
 ];
 let deck=[];
 function nextQ(){if(!deck.length){deck=Q.map((_,i)=>i);for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}}return Q[deck.pop()]}
@@ -394,15 +335,15 @@ function start(){
   ui();ask();
 }
 function cell(x,row){return $('c'+x+(H-1-row))}
-const busyText={quiz:' beantwortet die Frage …',bar:' stoppt den Balken …',tgt:' zielt …',ttt:' spielt Tic-Tac-Toe …',react:' wartet auf Grün …',simon:' merkt sich die Farben …',seq:' sucht die Zahlen …',math:' rechnet …'};
+const busyText={quiz:' beantwortet die Deutsch-Frage …',bar:' stoppt den Balken …',tgt:' zielt …',ttt:' spielt Tic-Tac-Toe …',react:' wartet auf Grün …',simon:' merkt sich die Farben …',seq:' sucht die Zahlen …',math:' rechnet …'};
 function ui(){
   [0,1].forEach(i=>{$('p'+i).classList.toggle('on',!over&&turn===i);$('s'+i).textContent=score[i]});
   $('undo').disabled=!hist.length||online();
   $('net').classList.toggle('on',online());
-  if(!over&&!wait)msg.textContent=ch?(ch.type==='duel'?'⚔️ Duell um den nächsten Stein!':name(turn)+busyText[ch.type]):online()?(turn===net.me?'Du bist dran, '+name(turn)+'!':remoteTxt||'⏳ '+name(turn)+' ist dran …'):name(turn)+' ist dran';
+  if(!over&&!wait)msg.textContent=vsCpu&&turn===1&&!ch?'🤖 Computer überlegt …':ch?(ch.type==='duel'?'⚔️ Duell um den nächsten Stein!':name(turn)+busyText[ch.type]):online()?(turn===net.me?'Du bist dran, '+name(turn)+'!':remoteTxt||'⏳ '+name(turn)+' ist dran …'):name(turn)+' ist dran';
   ghost.querySelector('span').style.background=turn?'var(--yel)':'var(--red)';
   ghost.style.opacity=over?0:'';
-  cols.forEach(c=>c.disabled=over||locked()||(online()&&turn!==net.me)||g[+c.dataset.x].length>=H);
+  cols.forEach(c=>c.disabled=over||locked()||(vsCpu&&turn===1)||(online()&&turn!==net.me)||g[+c.dataset.x].length>=H);
 }
 function line(x,y,p){
   for(const[dx,dy]of[[1,0],[0,1],[1,1],[1,-1]]){
@@ -414,7 +355,7 @@ function line(x,y,p){
 }
 function play(x,remote){
   if(over||g[x].length>=H)return;
-  if(!remote){if(locked()||(online()&&turn!==net.me))return;if(online())net.send({t:'move',x})}
+  if(!remote){if(locked()||(vsCpu&&turn===1)||(online()&&turn!==net.me))return;if(online())net.send({t:'move',x})}
   const y=g[x].length,p=turn;g[x].push(p);hist.push(x);
   const el=document.createElement('i');el.className=(p?'Y':'R')+' drop';
   const rows=H-y;el.style.setProperty('--d',`calc(-${rows}*(100% + ${getComputedStyle(board).gap}) - 60%)`);
@@ -438,7 +379,40 @@ function undo(){
     else starter=1-starter;
     over=false;
   }
-  stopQ();unlocked=true;turn=p;ui();
+  stopQ();unlocked=true;turn=p;
+  if(vsCpu&&p===1&&hist.length)return undo();
+  ui();
+}
+/* ---------- Computer-Gegner (Gelb) ---------- */
+function cpuPick(){
+  const valid=[3,2,4,1,5,0,6].filter(x=>g[x].length<H);
+  const winsAt=(x,p)=>{g[x].push(p);const w=line(x,g[x].length-1,p);g[x].pop();return!!w};
+  for(const x of valid)if(winsAt(x,1))return x;
+  if(cpuLv===0){for(const x of valid)if(winsAt(x,0)&&Math.random()<.6)return x;
+    return valid[Math.floor(Math.random()*valid.length)]}
+  for(const x of valid)if(winsAt(x,0))return x;
+  const depth=cpuLv===1?3:7;
+  const evalB=()=>{let sc=0;
+    for(let y=0;y<H;y++)if(g[3][y]===1)sc+=3;else if(g[3][y]===0)sc-=3;
+    for(let x=0;x<W;x++)for(let y=0;y<H;y++)for(const[dx,dy]of[[1,0],[0,1],[1,1],[1,-1]]){
+      const ex=x+3*dx,ey=y+3*dy;if(ex>=W||ey<0||ey>=H)continue;
+      let a=0,b=0;for(let k=0;k<4;k++){const v=g[x+k*dx][y+k*dy];if(v===1)a++;else if(v===0)b++}
+      if(a&&b)continue;sc+=a===3?5:a===2?2:0;sc-=b===3?6:b===2?2:0}
+    return sc};
+  const neg=(d,al,be,p)=>{
+    const vs=[3,2,4,1,5,0,6].filter(x=>g[x].length<H);
+    if(!vs.length)return 0;
+    if(d===0)return(p===1?1:-1)*evalB();
+    let best=-1e9;
+    for(const x of vs){g[x].push(p);let v;
+      if(line(x,g[x].length-1,p))v=1e6+d;else v=-neg(d-1,-be,-al,1-p);
+      g[x].pop();if(v>best)best=v;if(v>al)al=v;if(al>=be)break}
+    return best};
+  let bx=valid[0],bv=-1e9;
+  for(const x of valid){g[x].push(1);const v=line(x,g[x].length-1,1)?1e6:-neg(depth-1,-1e9,-bv,0);g[x].pop();
+    if(v>bv){bv=v;bx=x}}
+  if(cpuLv===1&&Math.random()<.15)return valid[Math.floor(Math.random()*valid.length)];
+  return bx;
 }
 function hover(x){cur=x;ghost.style.left=`calc(${x}*100%/7)`}
 board.addEventListener('click',e=>{const c=e.target.closest('.col');if(c)play(+c.dataset.x)});
@@ -470,8 +444,9 @@ $('reset').onclick=()=>{if(online())net.send({t:'reset'});score=[0,0];starter=0;
 ['n0','n1'].forEach(id=>$(id).addEventListener('input',()=>{persist();ui()}));
 
 /* ---------- Aufgaben vor jedem Zug ---------- */
-function locked(){return mode!=='off'&&!unlocked}
-function stopQ(){if(ch)clearTimeout(ch.to);clearInterval(tTimer);clearTimeout(wait);cancelAnimationFrame(raf);tTimer=null;wait=null;raf=0;ch=null;$('ch').hidden=true}
+function cats(){return mode.filter(c=>!(c==='duel'&&vsCpu))}
+function locked(){return cats().length>0&&!unlocked}
+function stopQ(){clearTimeout(cpuT);cpuT=null;if(ch)clearTimeout(ch.to);clearInterval(tTimer);clearTimeout(wait);cancelAnimationFrame(raf);tTimer=null;wait=null;raf=0;ch=null;$('ch').hidden=true}
 function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1))}
 function makeMath(){
   const t=rnd(0,9);let a,b,c;
@@ -488,12 +463,21 @@ function makeMath(){
 }
 function ask(){
   stopQ();remoteTxt='';
-  if(mode==='off'||over){unlocked=true;ui();return}
+  if(over){unlocked=true;ui();return}
+  if(vsCpu&&turn===1){unlocked=true;ui();cpuT=setTimeout(()=>{cpuT=null;if(over||turn!==1)return;const x=cpuPick();hover(x);play(x,true)},700);return}
+  const cs=cats();
+  if(!cs.length){unlocked=true;ui();return}
   unlocked=false;
-  if(mode==='duel'){if(online()&&net.role!=='host'){ui();msg.textContent='⚔️ Duell startet …';return}startDuel();return}
-  if(online()&&turn!==net.me){ui();return}
+  if(online()&&net.role!=='host'){ui();return}
+  const c=cs[Math.floor(Math.random()*cs.length)];
+  if(c==='duel'){startDuel();return}
+  if(online()&&turn!==net.me){net.send({t:'task',c});ui();return}
+  task(c);
+}
+function task(c){
+  stopQ();unlocked=false;
   const SK=['bar','tgt','ttt','react','simon','seq'];
-  let type=mode==='math'?'math':mode==='quiz'?'quiz':(mode==='skill'||Math.random()<.35)?nextSk(SK):'quiz';
+  let type=c==='math'?'math':c==='deu'?'quiz':nextSk(SK);
   ch={type,done:false};
   const box=$('ch'),body=$('chBody');box.hidden=false;box.className='ch '+(turn?'y':'r');
   $('chWho').textContent=name(turn);
@@ -501,7 +485,7 @@ function ask(){
   if(type==='quiz'){
     const q=nextQ(),ans=[0,1,2,3].sort(()=>Math.random()-.5);
     ch.q=q;ch.order=ans;
-    $('chTopic').textContent='📚 '+q[0];
+    $('chTopic').textContent='📝 Deutsch · '+q[0];
     body.innerHTML=`<p class="qq">${esc(q[1])}</p><div class="qa">${ans.map((a,i)=>`<button type="button" data-i="${i}"><b>${'ABCD'[i]}</b><span>${esc(q[2+a])}</span></button>`).join('')}</div>`;
     body.querySelectorAll('.qa button').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
   }else if(type==='bar'){
@@ -864,10 +848,9 @@ function fail(why,sol){
   if(online())net.send({t:'st',txt:msg.textContent});
   wait=setTimeout(()=>{wait=null;if(online())net.send({t:'skip'});turn=1-turn;ask()},isQuiz?3200:1800);
 }
-$('mode').value=mode;$('secs').value=String(secs);
+$('secs').value=String(secs);
 const saveM=()=>save('vg4q',{mode,secs});
 const sendCfg=()=>{if(online()&&net.role==='host')net.send({t:'cfg',mode,secs})};
-$('mode').onchange=()=>{mode=$('mode').value;saveM();$('mode').blur();sendCfg();if(!over)ask();else ui()};
 $('secs').onchange=()=>{secs=+$('secs').value;saveM();sendCfg();if(ch&&!ch.done&&!over)ask()};
 
 /* ---------- Online: zwei Geräte über WebRTC (PeerJS) ---------- */
@@ -904,7 +887,8 @@ function connected(c,role){
   if(c.on){c.on('data',onMsg);c.on('close',lost);c.on('error',lost)}
   $('netMe').textContent=net.me?'Gelb':'Rot';$('netMe').className=net.me?'ny':'nr';netView('netOn');
   $('n'+(1-net.me)).readOnly=true;$('n'+net.me).readOnly=false;
-  $('mode').disabled=$('secs').disabled=$('menuB').disabled=role!=='host';
+  if(vsCpu)setCpu(false);
+  $('secs').disabled=$('menuB').disabled=role!=='host';
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
   stopQ();score=[0,0];starter=0;lastDu=[];
   if(role==='host'){net.send({t:'hello',mode,secs,name:$('n0').value});start()}
@@ -924,15 +908,16 @@ function leave(quiet){
   if(was)restoreLocal();
 }
 function restoreLocal(){
-  $('n0').readOnly=$('n1').readOnly=false;$('mode').disabled=$('secs').disabled=$('menuB').disabled=false;
+  $('n0').readOnly=$('n1').readOnly=false;$('secs').disabled=$('menuB').disabled=false;
   const s=load('vg4');score=(s&&s.score)||[0,0];starter=0;start();
 }
 function onMsg(m){
   if(!m||!net)return;
   switch(m.t){
-    case 'hello':mode=m.mode;secs=m.secs;$('mode').value=mode;$('secs').value=String(secs);$('n0').value=m.name;score=[0,0];starter=0;start();net.send({t:'name',v:$('n1').value});break;
+    case 'hello':mode=m.mode;secs=m.secs;$('secs').value=String(secs);$('n0').value=m.name;score=[0,0];starter=0;start();net.send({t:'name',v:$('n1').value});break;
     case 'name':$('n'+(1-net.me)).value=m.v;ui();break;
-    case 'cfg':mode=m.mode;secs=m.secs;$('mode').value=mode;$('secs').value=String(secs);if(!over)ask();else ui();break;
+    case 'cfg':mode=m.mode;secs=m.secs;$('secs').value=String(secs);if(!over)ask();else ui();break;
+    case 'task':if(!over&&turn===net.me)task(m.c);break;
     case 'move':play(m.x,true);break;
     case 'st':remoteTxt=m.txt;if(!ch||ch.type!=='duel')msg.textContent=m.txt;break;
     case 'skip':turn=1-turn;ask();break;
@@ -958,35 +943,60 @@ $('copyB').onclick=async()=>{const l=$('myLink').textContent;
 ['n0','n1'].forEach((id,i)=>$(id).addEventListener('input',()=>{if(online()&&i===net.me)net.send({t:'name',v:$(id).value})}));
 window.addEventListener('pagehide',()=>{if(net)try{net.send({t:'bye'})}catch(e){}});
 
-/* ---------- Startmenü: lokal/online, dann Format ---------- */
-let menuFirst=true,after='local';
-function step(id){['mStart','mOnline','mFormat'].forEach(k=>$(k).hidden=k!==id);$('mErr').textContent='';
-  $('mFormBack').hidden=!menuFirst;$('mFormBack').dataset.back=after==='host'?'mOnline':'mStart';
-  $('menu').setAttribute('aria-labelledby',id==='mFormat'?'mFormT':id==='mStart'?'menuT':'');
-  const f=$(id).querySelector('.mopt.cur')||$(id).querySelector('.mopt');f&&f.focus()}
+/* ---------- Startmenü: lokal/online → Gegner → Formate ---------- */
+let menuFirst=true,after='local',pend=null,pendCpu=null,prevN1=null;
+const STEPS=['mStart','mLoc','mOnline','mFormat'];
+function step(id){STEPS.forEach(k=>$(k).hidden=k!==id);$('mErr').textContent='';$('mFErr').textContent='';
+  $('mFormBack').hidden=after==='reopen';$('mFormBack').dataset.back=after==='host'?'mOnline':'mLoc';
+  $('menu').setAttribute('aria-labelledby',{mStart:'menuT',mLoc:'mLocT',mFormat:'mFormT'}[id]||'');
+  if(id==='mFormat')drawFormats();
+  const f=$(id).querySelector('.mopt[aria-pressed=true]:not(:disabled)')||$(id).querySelector('.mopt:not(:disabled)');f&&f.focus()}
+function drawFormats(){
+  const cpu=after==='local'?pendCpu!==null:vsCpu;
+  document.querySelectorAll('#menuG .mopt').forEach(b=>{const m=b.dataset.m;
+    const dis=m==='duel'&&cpu;b.disabled=dis;
+    b.setAttribute('aria-pressed',String(!dis&&(m?pend.includes(m):pend.length===0&&pend.cls===true)));
+    if(m==='duel')b.querySelector('span').textContent=dis?'Nicht gegen den Computer':'Airhockey, Pong, Tauziehen – wer gewinnt, wirft'});
+}
 function openMenu(first){
   menuFirst=!!first;
-  if(!first){stopQ();ui();after='reopen'}
-  document.querySelectorAll('#menuG .mopt').forEach(b=>b.classList.toggle('cur',!first&&b.dataset.m===mode));
+  if(!first){stopQ();ui()}
   $('menuX').hidden=!!first;$('menu').hidden=false;
-  step(first?'mStart':'mFormat');
+  if(online()){after='reopen';pend=mode.slice();pend.cls=!mode.length;step('mFormat')}
+  else step('mStart');
 }
 function closeMenu(){
   $('menu').hidden=true;$('menuB').focus({preventScroll:true});
   if(!over)ask();else ui();
 }
-$('mLocal').onclick=()=>{after='local';step('mFormat')};
+function newPend(){pend=mode.filter(m=>MODES.includes(m));pend.cls=!mode.length&&!menuFirst}
+$('mLocal').onclick=()=>step('mLoc');
 $('mOnl').onclick=()=>step('mOnline');
-$('mHost').onclick=()=>{after='host';step('mFormat')};
+$('m2p').onclick=()=>{after='local';pendCpu=null;newPend();step('mFormat')};
+document.querySelectorAll('.mlv .mopt').forEach(b=>b.onclick=()=>{after='local';pendCpu=+b.dataset.lv;newPend();step('mFormat')});
+$('mHost').onclick=()=>{after='host';pendCpu=null;newPend();step('mFormat')};
 $('mJoinF').onsubmit=e=>{e.preventDefault();
   const code=$('mCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length!==4){$('mErr').textContent='Bitte den 4-stelligen Code eingeben.';return}
-  $('menu').hidden=true;$('codeIn').value=code;joinGame(code)};
+  $('menu').hidden=true;if(vsCpu)setCpu(false);$('codeIn').value=code;joinGame(code)};
 document.querySelectorAll('.mback').forEach(b=>b.onclick=()=>step(b.dataset.back));
-$('menuG').onclick=e=>{const b=e.target.closest('.mopt');if(!b)return;
-  mode=b.dataset.m;$('mode').value=mode;saveM();sendCfg();$('menu').hidden=true;
-  if(after==='local')start();
-  else if(after==='host'){ui();hostGame();$('net').scrollIntoView({block:'nearest'})}
+$('menuG').onclick=e=>{const b=e.target.closest('.mopt');if(!b||b.disabled)return;const m=b.dataset.m;
+  if(!m){pend.length=0;pend.cls=true}
+  else{pend.cls=false;const k=pend.indexOf(m);if(k>=0)pend.splice(k,1);else pend.push(m)}
+  drawFormats();$('mFErr').textContent=''};
+function setCpu(on,lv){
+  if(on&&!vsCpu){prevN1=$('n1').value;score=[0,0]}
+  if(!on&&vsCpu){$('n1').value=prevN1||'Gelb';const s=load('vg4');score=(s&&s.score)||[0,0]}
+  vsCpu=on;if(on){cpuLv=lv;$('n1').value='🤖 '+['Leicht','Mittel','Schwer'][lv]}
+  $('n1').readOnly=on;starter=0;
+}
+$('mGo').onclick=()=>{
+  const cpu=after==='local'&&pendCpu!==null;
+  const sel=pend.filter(m=>!(m==='duel'&&(cpu||(after==='reopen'&&vsCpu))));
+  if(!sel.length&&!pend.cls){$('mFErr').textContent='Bitte mindestens ein Format wählen.';return}
+  mode=sel;saveM();sendCfg();$('menu').hidden=true;
+  if(after==='local'){setCpu(cpu,pendCpu);start()}
+  else if(after==='host'){if(vsCpu)setCpu(false);stopQ();ui();hostGame();$('net').scrollIntoView({block:'nearest'})}
   else if(!over)ask();else ui()};
 $('menuB').onclick=()=>openMenu(false);
 $('menuX').onclick=closeMenu;
