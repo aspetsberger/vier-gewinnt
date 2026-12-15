@@ -351,6 +351,17 @@ select.btn{appearance:none;padding:0 16px}
 .feet span{width:18%;height:22px;background:var(--blue2);border-radius:0 0 10px 10px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}
 </style>
 <section class="bs" id="bs" hidden aria-label="Schiffe versenken">
+  <div class="bsp" id="bsp" hidden>
+    <h3 id="bspT">Schiffe platzieren</h3>
+    <div class="bspships" id="bspShips"></div>
+    <p class="bsph">Markiertes Schiff wählen, dann aufs Meer tippen. Gesetztes Schiff antippen = neu setzen. Schiffe dürfen sich nicht berühren.</p>
+    <div class="bspbtn">
+      <button class="btn" type="button" id="bspRot">↻ Drehen <span id="bspDir">(waagrecht)</span></button>
+      <button class="btn" type="button" id="bspRnd">🎲 Zufällig</button>
+      <button class="btn main" type="button" id="bspOk" disabled>Fertig ✓</button>
+    </div>
+    <p class="bsperr" id="bspErr" aria-live="polite"></p>
+  </div>
   <div class="bsb" id="bsb1"><h3 id="bsT1"></h3><div class="sea" id="sea1" role="grid"></div></div>
   <div class="bsb" id="bsb0"><h3 id="bsT0"></h3><div class="sea" id="sea0" role="grid"></div></div>
 </section>
@@ -366,15 +377,33 @@ select.btn{appearance:none;padding:0 16px}
 .sea{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:0 auto;max-width:420px}
 .sea button{aspect-ratio:1;border:0;border-radius:10px;background:#5f9cf5;color:#fff;font:700 20px Fredoka,sans-serif;display:grid;place-items:center;padding:0;cursor:pointer;min-width:0;touch-action:manipulation;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
 .sea button:disabled{cursor:default}
-.bsb.act .sea button:not(:disabled):hover{background:#8db8f8}
+.bsb.act .sea button:not(:disabled):not(.own):hover{background:#8db8f8}
 .sea button:focus-visible{outline:3px solid #fff;outline-offset:1px}
 .sea .own{background:#8a93a6}
 .sea .w1{background:#3f7de0;color:#cfe0ff}
 .sea .w2{background:var(--red)}
 .sea .w3{background:#3a2a2a;color:#ff8f8f}
 .sea .fl{animation:fl .5s}
+.sea .sel{background:#ffd75e;color:#1c2233}
+.bsp{order:-2;background:var(--card);border-radius:18px;padding:12px 14px;border:3px solid var(--blue)}
+.bsp[hidden]{display:none}
+.bsp h3{margin:0 0 8px;font-size:18px}
+.bspships{display:flex;flex-wrap:wrap;gap:8px}
+.bspships button{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Fredoka,sans-serif;cursor:pointer;min-height:44px}
+.bspships button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.bspships i{display:inline-flex;gap:3px}.bspships i::before{content:none}
+.bspships i span{width:14px;height:14px;border-radius:4px;background:#8a93a6}
+.bspships .done i span{background:var(--ok)}
+.bsph{font-size:14px;color:var(--muted);margin:8px 0}
+.bspbtn{display:flex;flex-wrap:wrap;gap:8px}
+.bsperr{margin:6px 0 0;color:var(--red);font-weight:600;font-size:14px}.bsperr:empty{display:none}
+.cover{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:var(--bg)}
+.cover[hidden]{display:none}
 @keyframes fl{from{transform:scale(1.25)}}
 </style>
+<div class="cover" id="bsCover" hidden role="dialog" aria-modal="true" aria-labelledby="bsCovT">
+  <div class="mbox"><h2 id="bsCovT"></h2><p id="bsCovP"></p><div class="mgo"><button class="btn main" type="button" id="bsCovB"></button></div></div>
+</div>
 <div class="stage" id="c4" style="margin-top:34px">
   <div class="ghost" id="ghost"><span></span></div>
   <div class="board" id="board" role="grid" aria-label="Spielbrett, 7 Spalten"></div>
@@ -414,7 +443,7 @@ const persist=()=>{if(!online()&&!vsCpu)save('vg4',{score,n:[$('n0').value,$('n1
 const name=p=>$('n'+p).value.trim()||(p?'Gelb':'Rot');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MODES=['duel','skill','math','deu','own'];
-let GM=load('vg4g')==='bs'?'bs':'c4',fleets=[null,null],shots=[[],[]],bsPend=false,bsFl=-1;
+let GM=load('vg4g')==='bs'?'bs':'c4',fleets=[null,null],shots=[[],[]],bsPend=false,bsFl=-1,phase='play',plc=null,placeQ=[],remReady=false;
 let mode=[],vsCpu=false,cpuLv=1,cpuT=null,secs=20,ch=null,unlocked=true,tTimer=null,raf=0,dead=0,dur=0,wait=null;
 const ms=load('vg4q');if(ms){if(Array.isArray(ms.mode))mode=ms.mode.filter(m=>MODES.includes(m));if([10,15,20,30].includes(ms.secs))secs=ms.secs}
 
@@ -549,8 +578,50 @@ function bsFleet(){
 }
 function bsNew(){
   shots=[Array(BN*BN).fill(0),Array(BN*BN).fill(0)];bsPend=false;bsFl=-1;
-  fleets=[0,1].map(p=>!online()||p===net.me?bsFleet():null);
+  fleets=[null,null];remReady=false;phase='place';
+  placeQ=online()?[net.me]:vsCpu?[0]:[0,1];
+  if(vsCpu)fleets[1]=bsFleet();
+  plcStart(placeQ[0],false);
 }
+/* ---------- Schiffe platzieren ---------- */
+const touches=(c,others)=>c.some(i=>{const a=i%BN,b=(i/BN)|0;for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const u=a+dx,v=b+dy;if(u>=0&&u<BN&&v>=0&&v<BN&&others.has(v*BN+u))return true}return false});
+function plcStart(p,cover){
+  plc={p,ships:SHIPS.map(()=>null),sel:0,horiz:true};$('bspErr').textContent='';
+  if(cover)showCover(`${name(p)} ist dran`,`${name(1-p)} hat die Schiffe versteckt. Gib das Gerät an ${name(p)} – ${name(1-p)} bitte nicht hinschauen!`,`${name(p)} ist bereit`,()=>ui());
+}
+function showCover(t,txt,btn,go){$('bsCovT').textContent=t;$('bsCovP').textContent=txt;$('bsCovB').textContent=btn;$('bsCover').hidden=false;$('bsCovB').focus();$('bsCovB').onclick=()=>{$('bsCover').hidden=true;go()}}
+function plcCell(i){
+  if(!plc)return;$('bspErr').textContent='';
+  const k=plc.ships.findIndex(sh=>sh&&sh.includes(i));
+  if(k>=0){plc.ships[k]=null;plc.sel=k;ui();return}
+  let s=plc.sel;if(plc.ships[s])s=plc.ships.findIndex(x=>!x);if(s<0)return;
+  const n=SHIPS[s];let x=i%BN,y=(i/BN)|0;
+  if(plc.horiz)x=Math.min(x,BN-n);else y=Math.min(y,BN-n);
+  const c=[];for(let j=0;j<n;j++)c.push(plc.horiz?y*BN+x+j:(y+j)*BN+x);
+  const occ=new Set(plc.ships.filter((sh,j)=>sh&&j!==s).flat());
+  if(touches(c,occ)){$('bspErr').textContent='Da geht es nicht – Schiffe dürfen sich nicht berühren.';return}
+  plc.ships[s]=c;const nx=plc.ships.findIndex(x=>!x);plc.sel=nx<0?s:nx;ui();
+}
+function plcDone(){
+  if(!plc||plc.ships.some(x=>!x))return;
+  fleets[plc.p]=plc.ships.map(x=>x.slice());const p=plc.p;plc=null;placeQ.shift();
+  if(placeQ.length){plcStart(placeQ[0],true);ui();return}
+  if(online()){net.send({t:'ready'});if(remReady)bsBegin();else ui();return}
+  if(!vsCpu)showCover('Los geht’s!',`Beide Flotten sind versteckt. ${name(starter)} schießt zuerst.`,'Spiel starten',bsBegin);else bsBegin();
+}
+function bsBegin(){phase='play';turn=starter;over=false;unlocked=true;ui();ask()}
+function drawPlc(){
+  const on=GM==='bs'&&phase==='place'&&!!plc&&!over;$('bsp').hidden=!on;
+  if(!on)return;
+  $('bspT').textContent='🚢 '+name(plc.p)+': Schiffe platzieren';
+  $('bspShips').innerHTML=SHIPS.map((n,k)=>`<button type="button" data-k="${k}" aria-pressed="${k===plc.sel}" class="${plc.ships[k]?'done':''}"><i>${'<span></span>'.repeat(n)}</i>${n}er-Schiff${plc.ships[k]?' ✓':''}</button>`).join('');
+  $('bspDir').textContent=plc.horiz?'(waagrecht)':'(senkrecht)';
+  $('bspOk').disabled=plc.ships.some(x=>!x);
+}
+$('bspShips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!plc)return;plc.sel=+b.dataset.k;ui()});
+$('bspRot').onclick=()=>{if(!plc)return;plc.horiz=!plc.horiz;ui()};
+$('bspRnd').onclick=()=>{if(!plc)return;plc.ships=bsFleet();plc.sel=0;$('bspErr').textContent='';ui()};
+$('bspOk').onclick=plcDone;
 // Schuss auf das Meer von Spieler p auswerten (nur wo dessen Flotte bekannt ist)
 function bsResolve(p,i){
   const s=fleets[p].find(sh=>sh.includes(i));
@@ -559,7 +630,7 @@ function bsResolve(p,i){
   return{i,r:sunk?3:2,cells:sunk?s:null,win:fleets[p].every(sh=>sh.every(k=>shots[p][k]>=2))};
 }
 function bsMark(p,res){shots[p][res.i]=res.r;if(res.cells)res.cells.forEach(k=>shots[p][k]=3)}
-function bsCanShoot(){return GM==='bs'&&!over&&unlocked&&!ch&&!bsPend&&!wait&&!(vsCpu&&turn===1)&&!(online()&&turn!==net.me)}
+function bsCanShoot(){return GM==='bs'&&phase==='play'&&!over&&unlocked&&!ch&&!bsPend&&!wait&&!(vsCpu&&turn===1)&&!(online()&&turn!==net.me)}
 function bsShoot(i,auto){
   const p=1-turn;
   if(GM!=='bs'||over||shots[p][i])return;
@@ -583,6 +654,7 @@ function bsAfter(res){
   },1300);
 }
 function bsMsg(){
+  if(phase==='place')return plc?'🚢 '+name(plc.p)+' platziert die Schiffe …':online()?'⏳ Warte, bis '+name(1-net.me)+' die Schiffe platziert hat …':'';
   if(vsCpu&&turn===1&&!ch)return'🤖 Computer ist dran …';
   if(ch)return name(turn)+busyText[ch.type];
   if(bsPend)return'⏳ Schuss unterwegs …';
@@ -591,6 +663,17 @@ function bsMsg(){
 }
 function bsDraw(){
   if(GM!=='bs')return;
+  drawPlc();
+  if(phase==='place'){
+    const pp=plc?plc.p:online()?net.me:0;
+    for(const p of[0,1])$('bsb'+p).hidden=p!==pp;
+    const box=$('bsb'+pp),ships=plc?plc.ships:fleets[pp]||[];
+    box.className='bsb tgt act';$('bsT'+pp).innerHTML=esc(plc?'🚢 Deine Flotte – '+name(pp):'🚢 Deine Flotte');
+    $('sea'+pp).innerHTML=Array.from({length:BN*BN},(_,i)=>{const k=ships.findIndex(sh=>sh&&sh.includes(i));
+      return`<button type="button" role="gridcell" data-i="${i}" class="${k>=0?'own'+(plc&&k===plc.sel?' sel':''):''}" aria-label="Feld ${'ABCDEF'[i%BN]}${(i/BN|0)+1}${k>=0?', Schiff':''}"${plc?'':' disabled'}></button>`}).join('');
+    return;
+  }
+  for(const p of[0,1])$('bsb'+p).hidden=false;
   const mine=online()?net.me:vsCpu?0:-1;
   for(const p of[0,1]){
     const box=$('bsb'+p),sea=$('sea'+p),tgt=p===1-turn,act=tgt&&bsCanShoot();
@@ -605,7 +688,7 @@ function bsDraw(){
   }
   if(bsFl>=0&&shots.some(b=>b[bsFl]))bsFl=-1;
 }
-['sea0','sea1'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)bsShoot(+b.dataset.i)}));
+['sea0','sea1'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(phase==='place')plcCell(+b.dataset.i);else bsShoot(+b.dataset.i)}));
 /* Computer bei Schiffe versenken */
 function cpuAim(){
   const sh=shots[0],un=[],nb=i=>{const a=i%BN,b=(i/BN)|0;return[[a-1,b],[a+1,b],[a,b-1],[a,b+1]].filter(([u,v])=>u>=0&&u<BN&&v>=0&&v<BN).map(([u,v])=>v*BN+u)};
@@ -658,7 +741,7 @@ document.addEventListener('keydown',e=>{
     if(ch.type==='ttt'&&e.key>='1'&&e.key<='9'){e.preventDefault();tttPlay(+e.key-1);return}
     return;
   }
-  if(GM==='bs')return;
+  if(GM==='bs'){if(plc&&(e.key==='r'||e.key==='R'))$('bspRot').click();return}
   if(e.key>='1'&&e.key<='7'){hover(+e.key-1);play(+e.key-1)}
   else if(e.key==='ArrowLeft'){hover(Math.max(0,cur-1));cols[cur].focus()}
   else if(e.key==='ArrowRight'){hover(Math.min(6,cur+1));cols[cur].focus()}
@@ -690,7 +773,7 @@ function makeMath(){
 function ask(){
   stopQ();remoteTxt='';
   if(over){unlocked=true;ui();return}
-  if(GM==='bs'){unlocked=true;ui();if(vsCpu&&turn===1)cpuBsShot();return}
+  if(GM==='bs'){if(phase==='place'){unlocked=false;ui();return}unlocked=true;ui();if(vsCpu&&turn===1)cpuBsShot();return}
   if(vsCpu&&turn===1){unlocked=true;ui();cpuT=setTimeout(()=>{cpuT=null;if(over||turn!==1)return;const x=cpuPick();hover(x);play(x,true)},700);return}
   const cs=cats();
   if(!cs.length){unlocked=true;ui();return}
@@ -1161,6 +1244,7 @@ function onMsg(m){
     case 'cfg':mode=m.mode;secs=m.secs;netCat=m.cat||null;$('secs').value=String(secs);if((m.game||'c4')!==GM){setGame(m.game);start()}else if(!over)ask();else ui();break;
     case 'shot':if(GM==='bs'&&!over&&turn!==net.me&&fleets[net.me]&&!shots[net.me][m.i]){const res=bsResolve(net.me,m.i);net.send({t:'res',...res});unlocked=false;bsAfter(res)}break;
     case 'res':if(GM==='bs'&&bsPend){bsMark(1-net.me,m);bsAfter(m)}break;
+    case 'ready':remReady=true;if(GM==='bs'&&phase==='place'&&!plc&&fleets[net.me])bsBegin();else ui();break;
     case 'task':if(!over&&turn===net.me)task(m.c);break;
     case 'move':play(m.x,true);break;
     case 'st':remoteTxt=m.txt;if(!ch||ch.type!=='duel')msg.textContent=m.txt;break;
