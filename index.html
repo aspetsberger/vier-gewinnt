@@ -140,7 +140,7 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
     <p>Bei beiden gibt es vor dem Zug Fragen oder Minispiele – je nach Format.</p>
     <div class="mbig">
       <button class="mopt" type="button" data-g="c4"><b>🔴 Vier gewinnt</b><span>Vier Steine in eine Reihe bringen</span></button>
-      <button class="mopt" type="button" data-g="bs"><b>🚢 Schiffe versenken</b><span>6×6-Meer, 2 Schiffe – Frage richtig = nochmal schießen</span></button>
+      <button class="mopt" type="button" data-g="bs"><b>🚢 Schiffe versenken</b><span>6×6-Meer, 2 Schiffe – Frage richtig = zweiter Schuss</span></button>
     </div>
     </div>
     <div class="mstep" id="mStart" hidden>
@@ -425,7 +425,7 @@ select.btn{appearance:none;padding:0 16px}
   <button class="btn" id="reset">Punkte zurücksetzen</button>
   <select class="btn" id="secs" aria-label="Zeit pro Frage"><option value="10">⏱️ 10 s</option><option value="15">⏱️ 15 s</option><option value="20">⏱️ 20 s</option><option value="30">⏱️ 30 s</option></select>
 </div>
-<p class="hint">Spalte antippen oder Tasten 1–7 · ← → und Enter · Z = rückgängig. Der Verlierer fängt die nächste Runde an. Mit „☰ Menü“ wechselt ihr Spielart und Formate.<br>📝 Deutsch: Frage beantworten (Tasten A–D oder 1–4). 🎯 Minispiele: Balken stoppen, Ziele treffen, Tic-Tac-Toe, Reaktionstest, Farbfolge, Zahlen 1–8 (Leertaste = Stopp). 🧮 Mathe: Ergebnis eintippen. Falsch oder zu langsam = Zug verloren. Sind mehrere Formate gewählt, wird vor jedem Zug zufällig eins gezogen.<br>⚔️ Duell: Beide spielen gegeneinander (Airhockey, Pong, Reaktionsduell, Tauziehen) – wer gewinnt, wirft. Rot unten bzw. W A S D / A, Gelb oben bzw. Pfeiltasten / L.<br>🚢 Schiffe versenken: Jeder hat ein 6×6-Meer mit 2 versteckten Schiffen (3 und 2 Felder). Schieß einmal – danach kommt eine Aufgabe: geschafft = nochmal schießen, sonst ist der andere dran. Wer zuerst alle Schiffe versenkt, gewinnt. Ohne Aufgaben (Klassisch) wird abwechselnd geschossen.<br>🌐 Online: Der Ersteller ist Rot und wählt Spiel und Formate. Jeder löst seine Aufgaben auf dem eigenen Gerät, Duelle laufen live.</p>
+<p class="hint">Spalte antippen oder Tasten 1–7 · ← → und Enter · Z = rückgängig. Der Verlierer fängt die nächste Runde an. Mit „☰ Menü“ wechselt ihr Spielart und Formate.<br>📝 Deutsch: Frage beantworten (Tasten A–D oder 1–4). 🎯 Minispiele: Balken stoppen, Ziele treffen, Tic-Tac-Toe, Reaktionstest, Farbfolge, Zahlen 1–8 (Leertaste = Stopp). 🧮 Mathe: Ergebnis eintippen. Falsch oder zu langsam = Zug verloren. Sind mehrere Formate gewählt, wird vor jedem Zug zufällig eins gezogen.<br>⚔️ Duell: Beide spielen gegeneinander (Airhockey, Pong, Reaktionsduell, Tauziehen) – wer gewinnt, wirft. Rot unten bzw. W A S D / A, Gelb oben bzw. Pfeiltasten / L.<br>🚢 Schiffe versenken: Jeder platziert 2 Schiffe (3 und 2 Felder) in einem 6×6-Meer. Schieß einmal – danach kommt eine Aufgabe: geschafft = ein zweiter Schuss (höchstens 2 pro Zug), sonst ist der andere dran. Wer zuerst alle Schiffe versenkt, gewinnt. Ohne Aufgaben (Klassisch) wird abwechselnd geschossen.<br>🌐 Online: Der Ersteller ist Rot und wählt Spiel und Formate. Jeder löst seine Aufgaben auf dem eigenen Gerät, Duelle laufen live.</p>
 </div>
 
 
@@ -443,7 +443,7 @@ const persist=()=>{if(!online()&&!vsCpu)save('vg4',{score,n:[$('n0').value,$('n1
 const name=p=>$('n'+p).value.trim()||(p?'Gelb':'Rot');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MODES=['duel','skill','math','deu','own'];
-let GM=load('vg4g')==='bs'?'bs':'c4',fleets=[null,null],shots=[[],[]],bsPend=false,bsFl=-1,phase='play',plc=null,placeQ=[],remReady=false;
+let GM=load('vg4g')==='bs'?'bs':'c4',fleets=[null,null],shots=[[],[]],bsPend=false,bsFl=-1,phase='play',plc=null,placeQ=[],remReady=false,bsN=0;const BS_MAX=2;
 let mode=[],vsCpu=false,cpuLv=1,cpuT=null,secs=20,ch=null,unlocked=true,tTimer=null,raf=0,dead=0,dur=0,wait=null;
 const ms=load('vg4q');if(ms){if(Array.isArray(ms.mode))mode=ms.mode.filter(m=>MODES.includes(m));if([10,15,20,30].includes(ms.secs))secs=ms.secs}
 
@@ -643,8 +643,8 @@ function bsAfter(res){
   const who=name(turn);bsPend=false;bsFl=res.i;
   const txt=res.r===1?'💧 Wasser':res.r===2?'💥 Treffer!':'🚢 Versenkt!';
   if(res.win){over=true;score[turn]++;persist();starter=1-turn;stopQ();ui();msg.textContent=`🏆 ${who} hat alle Schiffe versenkt!`;return}
-  const cs=cats();
-  ui();msg.textContent=txt+(cs.length?' – jetzt eine Aufgabe: geschafft = nochmal schießen':' – '+name(1-turn)+' ist dran');
+  bsN++;const maxed=bsN>=BS_MAX,cs=maxed?[]:cats();
+  ui();msg.textContent=txt+(cs.length?' – jetzt eine Aufgabe: geschafft = nochmal schießen':maxed&&cats().length?` – ${BS_MAX} Schüsse sind das Maximum, ${name(1-turn)} ist dran`:' – '+name(1-turn)+' ist dran');
   wait=setTimeout(()=>{wait=null;
     if(over)return;
     if(!cs.length){turn=1-turn;ask();return}
@@ -658,8 +658,8 @@ function bsMsg(){
   if(vsCpu&&turn===1&&!ch)return'🤖 Computer ist dran …';
   if(ch)return name(turn)+busyText[ch.type];
   if(bsPend)return'⏳ Schuss unterwegs …';
-  if(online())return turn===net.me?'🎯 Du bist dran – schieß!':remoteTxt||'⏳ '+name(turn)+' zielt …';
-  return'🎯 '+name(turn)+' schießt';
+  if(online())return turn===net.me?(bsN?'🎯 Zweiter Schuss – schieß!':'🎯 Du bist dran – schieß!'):remoteTxt||'⏳ '+name(turn)+' zielt …';
+  return'🎯 '+name(turn)+(bsN?' schießt zum zweiten Mal':' schießt');
 }
 function bsDraw(){
   if(GM!=='bs')return;
@@ -773,7 +773,7 @@ function makeMath(){
 function ask(){
   stopQ();remoteTxt='';
   if(over){unlocked=true;ui();return}
-  if(GM==='bs'){if(phase==='place'){unlocked=false;ui();return}unlocked=true;ui();if(vsCpu&&turn===1)cpuBsShot();return}
+  if(GM==='bs'){if(phase==='place'){unlocked=false;ui();return}bsN=0;unlocked=true;ui();if(vsCpu&&turn===1)cpuBsShot();return}
   if(vsCpu&&turn===1){unlocked=true;ui();cpuT=setTimeout(()=>{cpuT=null;if(over||turn!==1)return;const x=cpuPick();hover(x);play(x,true)},700);return}
   const cs=cats();
   if(!cs.length){unlocked=true;ui();return}
