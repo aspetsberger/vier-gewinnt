@@ -100,6 +100,14 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
 #catTxt{width:100%;margin-top:10px;font:15px/1.4 Fredoka,sans-serif;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
 .mstat{margin:10px 0 0;font-weight:600}.mstat:empty{display:none}
 .mstat.bad{color:var(--red)}
+.mset{display:grid;gap:10px;margin-top:12px}
+.mset>label{display:grid;gap:4px;font-weight:600}
+.mset select{font:16px Fredoka,sans-serif;padding:8px 10px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.mset fieldset{border:0;margin:0;padding:0;display:grid;gap:2px}
+.mset legend{font-weight:600;padding:0;margin-bottom:4px}
+.mset fieldset label{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
+.mset fieldset input{width:20px;height:20px;accent-color:var(--blue);flex:none}
+.mset fieldset span{color:var(--muted);font-size:14px}
 .mh3{font-size:18px;margin:18px 0 4px;font-weight:600}
 .clist{list-style:none;margin:6px 0 0;padding:0}
 .clist li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line)}
@@ -172,6 +180,13 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
     <p>Lade Fragen oder Lernstoff hoch – die KI macht daraus Quizfragen mit je 4 Antworten. Geht mit fertigen Fragen (mit oder ohne Antworten), Skripten und Fotos von Seiten. Einen geteilten Katalog (.json-Datei) lädst du hier ebenfalls.</p>
     <label class="mfile"><input type="file" id="catFile" accept=".pdf,.txt,.csv,.md,.json,application/json,image/png,image/jpeg,image/webp"><span>📎</span><span id="catFileN">Datei wählen (PDF, Foto oder Textdatei)</span></label>
     <textarea id="catTxt" rows="5" placeholder="… oder Text hier einfügen"></textarea>
+    <div class="mset">
+      <label>Anzahl Fragen<select id="catN"><option value="0">Automatisch (KI entscheidet)</option><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>40</option></select></label>
+      <fieldset><legend>Art der Fragen</legend>
+        <label><input type="radio" name="catArt" value="single" checked> Single Choice <span>– genau 1 Antwort richtig</span></label>
+        <label><input type="radio" name="catArt" value="multi"> Multiple Choice <span>– mehrere können richtig sein</span></label>
+      </fieldset>
+    </div>
     <div class="mgo"><button class="btn main" type="button" id="catGo">✨ Fragen erstellen</button></div>
     <p class="mstat" id="catSt" aria-live="polite"></p>
     <div id="catPrev"></div>
@@ -228,6 +243,11 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
 .qa button.good b{background:var(--ok);color:#fff}
 .qa button.bad{border-color:var(--red);background:color-mix(in srgb,var(--red) 14%,var(--bg))}
 .qa button:disabled{cursor:default}
+.mch{margin:-4px 0 8px;font-size:14px;color:var(--muted)}
+.qa.mc button b{border-radius:6px}
+.qa.mc button[aria-pressed=true]{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,var(--bg))}
+.qa.mc button[aria-pressed=true] b{background:var(--blue);color:#fff}
+.qa.mc button.good[aria-pressed=false]{border-style:dashed}
 .chbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
 .chbar div{height:100%;width:100%;background:var(--blue);transition:width .1s linear}
 .ch.low .chbar div{background:var(--red)}
@@ -469,7 +489,7 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(ch&&!ch.done){
-    if(ch.type==='quiz'){const k='abcd1234'.indexOf(e.key.toLowerCase());if(k>=0){e.preventDefault();pick(k%4)}return}
+    if(ch.type==='quiz'){const k='abcd1234'.indexOf(e.key.toLowerCase());if(k>=0){e.preventDefault();pick(k%4)}else if(e.key==='Enter'&&ch.q.mc){e.preventDefault();checkMC()}return}
     if(ch.type==='bar'&&(e.key===' '||e.key==='Enter')){e.preventDefault();stopBar();return}
     if(ch.type==='react'&&(e.key===' '||e.key==='Enter')){e.preventDefault();hitReact();return}
     if(ch.type==='ttt'&&e.key>='1'&&e.key<='9'){e.preventDefault();tttPlay(+e.key-1);return}
@@ -525,11 +545,13 @@ function task(c){
   $('chWho').textContent=name(turn);
   let t=secs;
   if(type==='quiz'){
-    const q=nextQ(ch.src),ans=[0,1,2,3].sort(()=>Math.random()-.5);
-    ch.q=q;ch.order=ans;
-    $('chTopic').textContent=(ch.src==='own'?'📚 ':'📝 Deutsch · ')+q[0];
-    body.innerHTML=`<p class="qq">${esc(q[1])}</p><div class="qa">${ans.map((a,i)=>`<button type="button" data-i="${i}"><b>${'ABCD'[i]}</b><span>${esc(q[2+a])}</span></button>`).join('')}</div>`;
+    const q=normQ(nextQ(ch.src)),ans=[0,1,2,3].sort(()=>Math.random()-.5);
+    ch.q=q;ch.order=ans;ch.sel=[false,false,false,false];
+    if(q.mc)t=Math.round(secs*1.5);
+    $('chTopic').textContent=(ch.src==='own'?'📚 ':'📝 Deutsch · ')+q.t;
+    body.innerHTML=`<p class="qq">${esc(q.f)}</p>${q.mc?'<p class="mch">☑️ Multiple Choice: alle richtigen Antworten wählen (eine oder mehrere), dann „Prüfen“.</p>':''}<div class="qa${q.mc?' mc':''}">${ans.map((a,i)=>`<button type="button" data-i="${i}"${q.mc?' aria-pressed="false"':''}><b>${'ABCD'[i]}</b><span>${esc(q.a[a])}</span></button>`).join('')}</div>${q.mc?'<div class="skrow"><button class="btn main" type="button" id="mcOk">Prüfen (Enter)</button></div>':''}`;
     body.querySelectorAll('.qa button').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
+    if(q.mc)$('mcOk').onclick=checkMC;
   }else if(type==='bar'){
     t=8;const w=rnd(12,20),l=rnd(4,96-w),sp=.55+Math.random()*.6+Math.min(hist.length,30)*.012;
     Object.assign(ch,{zl:l,zw:w,sp,pos:0,dir:1,last:performance.now()});
@@ -856,12 +878,23 @@ function stopBar(){
   const p=ch.pos;
   if(p>=ch.zl&&p<=ch.zl+ch.zw)pass('🎯 Treffer!');else fail('✗ Daneben','');
 }
+/* Fragen: [Thema, Frage, A1, A2, A3, A4] (A1 richtig) oder mit 7. Feld "m1010" = Multiple Choice, 1 = richtig */
+function normQ(q){const mc=q.length>6&&/^m[01]{4}$/.test(q[6]);return{t:q[0],f:q[1],a:q.slice(2,6),ok:mc?[...q[6].slice(1)].map(x=>x==='1'):[true,false,false,false],mc}}
+function validQ(q){return Array.isArray(q)&&(q.length===6||(q.length===7&&/^m[01]{4}$/.test(q[6])&&q[6].includes('1')))&&q.slice(0,6).every(x=>typeof x==='string'&&x.trim())}
+const solQ=q=>(q.mc?'richtig: ':'richtig: ')+q.a.filter((_,k)=>q.ok[k]).join(' · ');
+function reveal(){const q=ch.q;[...$('chBody').querySelectorAll('.qa button')].forEach((b,j)=>{b.disabled=true;if(q.ok[ch.order[j]])b.classList.add('good');else if(ch.sel[j])b.classList.add('bad')});const k=$('mcOk');if(k)k.disabled=true}
 function pick(i){
   if(!ch||ch.type!=='quiz'||ch.done)return;
-  const ok=ch.order[i]===0,btns=[...$('chBody').querySelectorAll('.qa button')];
-  btns.forEach((b,j)=>{b.disabled=true;if(ch.order[j]===0)b.classList.add('good')});
-  if(!ok)btns[i].classList.add('bad');
-  if(ok)pass('✓ Richtig!');else fail('✗ Falsch','richtig: '+ch.q[2]);
+  const btns=[...$('chBody').querySelectorAll('.qa button')];
+  if(ch.q.mc){ch.sel[i]=!ch.sel[i];btns[i].setAttribute('aria-pressed',String(ch.sel[i]));return}
+  ch.sel[i]=true;reveal();
+  if(ch.q.ok[ch.order[i]])pass('✓ Richtig!');else fail('✗ Falsch',solQ(ch.q));
+}
+function checkMC(){
+  if(!ch||ch.type!=='quiz'||ch.done||!ch.q.mc)return;
+  if(!ch.sel.some(Boolean)){msg.textContent='Bitte mindestens eine Antwort wählen.';return}
+  const ok=ch.sel.every((v,j)=>v===ch.q.ok[ch.order[j]]);reveal();
+  if(ok)pass('✓ Alles richtig!');else fail('✗ Nicht ganz',solQ(ch.q));
 }
 function tick(){
   if(!ch||ch.done)return;
@@ -870,8 +903,8 @@ function tick(){
   $('chSec').textContent=Math.ceil(left/1000)+' s';
   $('ch').classList.toggle('low',left<3000);
   if(!left){
-    if(ch.type==='quiz'){[...$('chBody').querySelectorAll('.qa button')].forEach((b,j)=>{b.disabled=true;if(ch.order[j]===0)b.classList.add('good')})}
-    fail('⏰ Zeit abgelaufen',ch.type==='quiz'?'richtig: '+ch.q[2]:ch.type==='math'?'richtig: '+ch.m.r:'');
+    if(ch.type==='quiz')reveal();
+    fail('⏰ Zeit abgelaufen',ch.type==='quiz'?solQ(ch.q):ch.type==='math'?'richtig: '+ch.m.r:'');
   }
 }
 function pass(t){
@@ -1048,7 +1081,7 @@ $('catOpen').onclick=()=>step('mCat');
 let catBusy=false;
 function drawCat(){
   $('catSt').textContent='';$('catSt').className='mstat';$('catPrev').innerHTML='';
-  $('catList').innerHTML=CL.list.length?'<p class="cempty">Angehakte Kataloge kommen im Spiel vor:</p><ul class="clist">'+CL.list.map(c=>`<li><label><input type="checkbox" data-id="${c.id}"${c.on?' checked':''}><b>${esc(c.name)}</b><span>${c.qs.length} ${c.qs.length===1?'Frage':'Fragen'}</span></label><button class="mlink" type="button" data-ren="${c.id}">✎ Name</button><button class="mlink" type="button" data-share="${c.id}">↗ Teilen</button><button class="mlink" type="button" data-del="${c.id}">Löschen</button></li>`).join('')+'</ul>':'<p class="cempty">Noch keine Kataloge gespeichert.</p>';
+  $('catList').innerHTML=CL.list.length?'<p class="cempty">Angehakte Kataloge kommen im Spiel vor:</p><ul class="clist">'+CL.list.map(c=>`<li><label><input type="checkbox" data-id="${c.id}"${c.on?' checked':''}><b>${esc(c.name)}</b><span>${c.qs.length} ${c.qs.length===1?'Frage':'Fragen'}${c.qs.some(q=>q.length>6)?' · Multiple Choice':''}</span></label><button class="mlink" type="button" data-ren="${c.id}">✎ Name</button><button class="mlink" type="button" data-share="${c.id}">↗ Teilen</button><button class="mlink" type="button" data-del="${c.id}">Löschen</button></li>`).join('')+'</ul>':'<p class="cempty">Noch keine Kataloge gespeichert.</p>';
   $('catList').querySelectorAll('input').forEach(x=>x.onchange=()=>{const c=CL.list.find(c=>c.id===x.dataset.id);c.on=x.checked;saveCL();
     if(x.checked&&!pend.includes('own')){pend.push('own');pend.cls=false}});
   $('catList').querySelectorAll('[data-ren]').forEach(x=>x.onclick=()=>{const c=CL.list.find(c=>c.id===x.dataset.ren);
@@ -1069,10 +1102,11 @@ async function shareCat(c){
 }
 function importCat(txt){
   let j;try{j=JSON.parse(txt)}catch(e){return false}
-  const qs=(j&&Array.isArray(j.qs)?j.qs:[]).filter(q=>Array.isArray(q)&&q.length===6&&q.every(x=>typeof x==='string'&&x.trim())).map(q=>q.map(x=>x.slice(0,300))).slice(0,200);
+  const qs=(j&&Array.isArray(j.qs)?j.qs:[]).filter(validQ).map(q=>q.map(x=>x.slice(0,300))).slice(0,200);
   if(!qs.length)return false;
   useCat(j.name,qs,'aus geteiltem Katalog geladen');return true;
 }
+{const o=load('vg4catopt');if(o){if(['0','5','10','15','20','30','40'].includes(String(o.anzahl)))$('catN').value=String(o.anzahl);if(o.art==='multi')document.querySelector('[name=catArt][value=multi]').checked=true}}
 $('catFile').onchange=async()=>{const f=$('catFile').files[0];$('catFileN').textContent=f?f.name:'Datei wählen (PDF, Foto oder Textdatei)';
   if(f&&(/\.json$/i.test(f.name)||f.type==='application/json')){if(f.size>2e6||!importCat(await readAs(f,'readAsText').catch(()=>''))){catMsg('Diese Datei ist kein gültiger Vier-gewinnt-Katalog.',true);$('catFile').value='';$('catFileN').textContent='Datei wählen (PDF, Foto oder Textdatei)'}}};
 function catMsg(t,bad){$('catSt').textContent=t;$('catSt').className='mstat'+(bad?' bad':'')}
@@ -1096,8 +1130,8 @@ function useCat(name,qs,how){
   CL.list.unshift(c);if(CL.list.length>30)CL.list.length=30;saveCL();
   if(!pend.includes('own')){pend.push('own');pend.cls=false}
   drawCat();
-  catMsg(`✓ „${c.name}“: ${qs.length} Fragen ${how} und gespeichert – „Eigene Fragen“ ist ausgewählt.`);
-  $('catPrev').insertAdjacentHTML('beforeend','<ul class="cprev">'+qs.slice(0,3).map(q=>`<li><b>${esc(q[1])}</b><br>✓ ${esc(q[2])}</li>`).join('')+(qs.length>3?`<li>… und ${qs.length-3} weitere</li>`:'')+'</ul>');
+  catMsg(`✓ „${c.name}“: ${qs.length} ${qs.length===1?'Frage':'Fragen'} ${how} und gespeichert – „Eigene Fragen“ ist ausgewählt.`);
+  $('catPrev').insertAdjacentHTML('beforeend','<ul class="cprev">'+qs.slice(0,3).map(normQ).map(q=>`<li><b>${esc(q.f)}</b><br>✓ ${esc(q.a.filter((_,k)=>q.ok[k]).join(' · '))}</li>`).join('')+(qs.length>3?`<li>… und ${qs.length-3} weitere</li>`:'')+'</ul>');
   $('catFile').value='';$('catFileN').textContent='Datei wählen (PDF, Foto oder Textdatei)';$('catTxt').value='';
 }
 $('catGo').onclick=async()=>{
@@ -1119,7 +1153,9 @@ $('catGo').onclick=async()=>{
   if(!AI_URL)return catMsg('Der KI-Dienst ist noch nicht eingerichtet. Fertige Fragen gehen schon jetzt – eine pro Zeile: Frage | richtig | falsch | falsch | falsch',true);
   catBusy=true;$('catGo').disabled=true;catMsg('✨ Die KI erstellt Fragen … das dauert meist 10–40 Sekunden.');
   try{
-    const body=JSON.stringify({text:text.slice(0,60000),file,anzahl:20});
+    const art=document.querySelector('[name=catArt]:checked').value,anzahl=+$('catN').value;
+    save('vg4catopt',{art,anzahl});
+    const body=JSON.stringify({text:text.slice(0,60000),file,anzahl,art});
     let r,j;
     for(let tr=0;tr<3;tr++){ // Google ist manchmal kurz überlastet → automatisch nochmal
       if(tr){catMsg('✨ Die KI ist gerade ausgelastet – neuer Versuch ('+(tr+1)+'/3) …');await new Promise(z=>setTimeout(z,3000*tr))}
@@ -1130,7 +1166,9 @@ $('catGo').onclick=async()=>{
       if(r.status!==502&&r.status!==503)break;
     }
     if(!r.ok||!Array.isArray(j.fragen))return catMsg(j.fehler||'Das hat nicht geklappt. Bitte nochmal versuchen.',true);
-    const qs=j.fragen.map(q=>[q.thema,q.frage,q.richtig,...q.falsch]).filter(q=>q.length===6&&q.every(x=>typeof x==='string'&&x));
+    const qs=j.fragen.map(q=>{const r=[].concat(q.richtig).filter(Boolean),w=[].concat(q.falsch).filter(Boolean);
+      if(art==='multi')return r.length&&r.length+w.length===4?[q.thema,q.frage,...r,...w,'m'+'1'.repeat(r.length)+'0'.repeat(w.length)]:null;
+      return[q.thema,q.frage,r[0],...w.slice(0,3)]}).filter(validQ);
     if(!qs.length)return catMsg('Aus diesem Material konnten keine Fragen erstellt werden.',true);
     useCat(j.titel,qs,'erstellt');
   }catch(e){catMsg(e.name==='AbortError'?'Die KI hat zu lange gebraucht. Bitte mit weniger Material nochmal versuchen.':'Keine Verbindung zum KI-Dienst. Internet prüfen und nochmal versuchen.',true)}

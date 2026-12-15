@@ -42,16 +42,21 @@ async function modelList(env) {
   return [...new Set([...first, ...FALLBACK, ...(known || [])])];
 }
 
-const PROMPT = (count) => `Du erstellst Multiple-Choice-Fragen für ein Quiz-Spiel.
+const PROMPT = (count, multi) => `Du erstellst Quizfragen für ein Spiel. Jede Frage hat GENAU 4 Antwortmöglichkeiten.
+${multi
+  ? 'ART: Multiple Choice – pro Frage sind 1 bis 3 der 4 Antworten richtig (am besten meist 2, manchmal 1 oder 3). Die Spieler müssen alle richtigen ankreuzen. "richtig" enthält alle richtigen, "falsch" die übrigen – zusammen genau 4.'
+  : 'ART: Single Choice – pro Frage ist genau 1 Antwort richtig. "richtig" enthält genau 1 Antwort, "falsch" genau 3.'}
+ANZAHL: ${count
+  ? `Erstelle genau ${count} Fragen. Hat das Material fertige Fragen, nimm daraus (bei mehr die wichtigsten, bei weniger ergänze passende zum selben Stoff).`
+  : `Entscheide selbst: so viele Fragen, wie der Stoff sinnvoll hergibt (mindestens 5, höchstens ${MAX_Q}). Fertige Fragen im Material alle übernehmen (höchstens ${MAX_Q}).`}
 Untersuche zuerst, was das Material ist, und handle danach:
-1. Fragen MIT Antworten: Übernimm Fragen und richtige Antworten möglichst wörtlich. Erfinde je 3 plausible, aber eindeutig falsche Antworten.
-2. Nur Fragen ohne Antworten: Übernimm die Fragen und ergänze die richtige und 3 falsche Antworten.
-3. Lernstoff (Skript, Text, Notizen, Foto einer Seite): Erstelle selbst ${count} Fragen, die das Wichtigste abprüfen.
-Bei 1 und 2 nimm alle Fragen aus dem Material, höchstens ${MAX_Q}.
+1. Fragen MIT Antworten: Übernimm Fragen und richtige Antworten möglichst wörtlich und ergänze plausible, aber eindeutig falsche Antworten.
+2. Nur Fragen ohne Antworten: Übernimm die Fragen und ergänze richtige und falsche Antworten.
+3. Lernstoff (Skript, Text, Notizen, Foto einer Seite): Erstelle selbst Fragen, die das Wichtigste abprüfen.
 Regeln:
 - Schreib in der Sprache des Materials.
-- Antworten kurz (höchstens etwa 80 Zeichen), falsche Antworten ähnlich lang und im selben Stil wie die richtige.
-- Genau eine Antwort ist richtig. Keine Antworten wie „Alle genannten“ oder „Keine davon“.
+- Antworten kurz (höchstens etwa 80 Zeichen), falsche Antworten ähnlich lang und im selben Stil wie die richtigen.
+- Keine Antworten wie „Alle genannten“ oder „Keine davon“. Alle 4 Antworten verschieden.
 - Jede Frage muss ohne das Material verständlich sein (nicht „laut Text …“).
 - "thema" ist ein Stichwort mit 1–3 Wörtern, "titel" ein kurzer Name für den ganzen Katalog.
 - Erfinde keine Fakten, die nicht im Material stehen oder nicht allgemein gesichert sind.
@@ -68,7 +73,7 @@ const SCHEMA = {
         properties: {
           thema: { type: 'STRING' },
           frage: { type: 'STRING' },
-          richtig: { type: 'STRING' },
+          richtig: { type: 'ARRAY', items: { type: 'STRING' } },
           falsch: { type: 'ARRAY', items: { type: 'STRING' } },
         },
         required: ['thema', 'frage', 'richtig', 'falsch'],
@@ -110,7 +115,9 @@ export default {
     try { body = await req.json(); } catch { return out({ fehler: 'Ungültige Anfrage.' }, 400); }
     const text = typeof body.text === 'string' ? body.text.trim() : '';
     const file = body.file && typeof body.file === 'object' ? body.file : null;
-    const count = Math.min(MAX_Q, Math.max(5, parseInt(body.anzahl, 10) || 20));
+    const n = parseInt(body.anzahl, 10) || 0; // 0 = KI entscheidet
+    const count = n ? Math.min(MAX_Q, Math.max(1, n)) : 0;
+    const multi = body.art === 'multi';
     if (!text && !file) return out({ fehler: 'Kein Material mitgeschickt.' }, 400);
     if (text.length > MAX_TEXT) return out({ fehler: `Der Text ist zu lang (höchstens ${MAX_TEXT} Zeichen).` }, 413);
     if (file) {
@@ -120,7 +127,7 @@ export default {
     list.push(now); hits.set(ip, list);
     if (hits.size > 5000) hits.clear();
 
-    const parts = [{ text: PROMPT(count) }];
+    const parts = [{ text: PROMPT(count, multi) }];
     if (text) parts.push({ text: 'MATERIAL:\n' + text });
     if (file) parts.push({ inline_data: { mime_type: file.mime, data: file.data } });
 
@@ -167,15 +174,18 @@ export default {
     }
 
     const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const strs = (v) => [...new Set((Array.isArray(v) ? v : [v]).map((w) => clean(w, 160)).filter(Boolean))];
     const fragen = (Array.isArray(data.fragen) ? data.fragen : [])
       .map((f) => {
-        const falsch = [...new Set((Array.isArray(f.falsch) ? f.falsch : []).map((w) => clean(w, 160)))]
-          .filter((w) => w && w !== clean(f.richtig, 160)).slice(0, 3);
-        return { thema: clean(f.thema, 30) || 'Eigene Fragen', frage: clean(f.frage, 300), richtig: clean(f.richtig, 160), falsch };
+        let richtig = strs(f.richtig);
+        let falsch = strs(f.falsch).filter((w) => !richtig.includes(w));
+        if (multi) { richtig = richtig.slice(0, 3); falsch = falsch.slice(0, 4 - richtig.length); }
+        else { richtig = richtig.slice(0, 1); falsch = falsch.slice(0, 3); }
+        return { thema: clean(f.thema, 30) || 'Eigene Fragen', frage: clean(f.frage, 300), richtig, falsch };
       })
-      .filter((f) => f.frage && f.richtig && f.falsch.length === 3)
+      .filter((f) => f.frage && f.richtig.length && f.richtig.length + f.falsch.length === 4)
       .slice(0, MAX_Q);
     if (!fragen.length) return out({ fehler: 'Aus diesem Material konnten keine Fragen erstellt werden.' }, 422);
-    return out({ titel: clean(data.titel, 40) || 'Eigener Katalog', fragen });
+    return out({ titel: clean(data.titel, 40) || 'Eigener Katalog', art: multi ? 'multi' : 'single', fragen });
   },
 };
