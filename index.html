@@ -100,6 +100,14 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
 #catTxt{width:100%;margin-top:10px;font:15px/1.4 Fredoka,sans-serif;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
 .mstat{margin:10px 0 0;font-weight:600}.mstat:empty{display:none}
 .mstat.bad{color:var(--red)}
+.mh3{font-size:18px;margin:18px 0 4px;font-weight:600}
+.clist{list-style:none;margin:6px 0 0;padding:0}
+.clist li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line)}
+.clist label{display:flex;align-items:center;gap:10px;flex:1 1 200px;cursor:pointer;min-height:44px}
+.clist input{width:22px;height:22px;accent-color:var(--blue);flex:none}
+.clist label span{color:var(--muted);font-size:14px}
+.clist .mlink{margin:0;padding:8px 4px}
+.cempty{color:var(--muted);margin:4px 0 0}
 .cprev{margin:8px 0 0;padding:0;list-style:none;font-size:14px;color:var(--muted)}
 .cprev li{padding:6px 0;border-top:1px solid var(--line)}
 .cprev b{color:var(--ink);font-weight:600}
@@ -152,15 +160,17 @@ h1{font-size:clamp(32px,6vw,44px);line-height:1.05;margin:0 0 14px;font-weight:7
       <button class="mopt" type="button" data-m="deu" aria-pressed="false"><b>📝 Deutsch</b><span>Rechtschreibung, Grammatik, Wortschatz</span></button>
       <button class="mopt" type="button" data-m="own" aria-pressed="false"><b>📚 Eigene Fragen</b><span id="ownSub">Katalog hochladen – die KI macht Fragen daraus</span></button>
     </div>
-    <button class="mlink" type="button" id="catOpen">📚 Fragenkatalog hochladen oder ändern</button>
+    <button class="mlink" type="button" id="catOpen">📚 Fragenkataloge verwalten, hochladen, teilen</button>
     <p class="merr" id="mFErr"></p>
     <div class="mgo"><button class="btn main" type="button" id="mGo">Los geht’s!</button></div>
     <button class="mback" type="button" id="mFormBack">← Zurück</button>
     </div>
     <div class="mstep" id="mCat" hidden>
-    <h2 id="mCatT">Eigener Fragenkatalog</h2>
-    <p>Lade Fragen oder Lernstoff hoch – die KI macht daraus Quizfragen mit je 4 Antworten. Geht mit fertigen Fragen (mit oder ohne Antworten), Skripten und Fotos von Seiten.</p>
-    <label class="mfile"><input type="file" id="catFile" accept=".pdf,.txt,.csv,.md,image/png,image/jpeg,image/webp"><span>📎</span><span id="catFileN">Datei wählen (PDF, Foto oder Textdatei)</span></label>
+    <h2 id="mCatT">Eigene Fragenkataloge</h2>
+    <div id="catList"></div>
+    <h3 class="mh3">Neuen Katalog hinzufügen</h3>
+    <p>Lade Fragen oder Lernstoff hoch – die KI macht daraus Quizfragen mit je 4 Antworten. Geht mit fertigen Fragen (mit oder ohne Antworten), Skripten und Fotos von Seiten. Einen geteilten Katalog (.json-Datei) lädst du hier ebenfalls.</p>
+    <label class="mfile"><input type="file" id="catFile" accept=".pdf,.txt,.csv,.md,.json,application/json,image/png,image/jpeg,image/webp"><span>📎</span><span id="catFileN">Datei wählen (PDF, Foto oder Textdatei)</span></label>
     <textarea id="catTxt" rows="5" placeholder="… oder Text hier einfügen"></textarea>
     <div class="mgo"><button class="btn main" type="button" id="catGo">✨ Fragen erstellen</button></div>
     <p class="mstat" id="catSt" aria-live="polite"></p>
@@ -349,8 +359,11 @@ const Q=[
 ];
 /* Eigener Fragenkatalog: {name, qs:[[Thema, Frage, richtig, falsch, falsch, falsch]]} */
 const AI_URL='https://vier-gewinnt-ki.aspetsberger-clemens.workers.dev/'; // Adresse des KI-Dienstes (Cloudflare Worker), z. B. https://vier-gewinnt-ki.NAME.workers.dev
-let myCat=load('vg4cat'),netCat=null;
-function curCat(){return online()&&net.role!=='host'?netCat:myCat}
+let CL=load('vg4cats'),netCat=null;
+if(!CL||!Array.isArray(CL.list)){CL={list:[]};const old=load('vg4cat');if(old&&Array.isArray(old.qs))CL.list.push({id:'c1',name:old.name,qs:old.qs,on:true})}
+const saveCL=()=>save('vg4cats',CL);
+function myCat(){const on=CL.list.filter(c=>c.on);if(!on.length)return null;return{name:on.length===1?on[0].name:on.length+' Kataloge',qs:on.flatMap(c=>c.qs)}}
+function curCat(){return online()&&net.role!=='host'?netCat:myCat()}
 function pool(k){return k==='own'?((curCat()&&curCat().qs)||[]):Q}
 const decks={};
 function nextQ(k){const P=pool(k);let d=decks[k];if(!d||!d.length||d.src!==P){d=P.map((_,i)=>i);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}d.src=P;decks[k]=d}return P[d.pop()]}
@@ -879,7 +892,7 @@ function fail(why,sol){
 }
 $('secs').value=String(secs);
 const saveM=()=>save('vg4q',{mode,secs});
-const catFor=()=>mode.includes('own')&&myCat?myCat:null;
+const catFor=()=>mode.includes('own')?myCat():null;
 const sendCfg=()=>{if(online()&&net.role==='host')net.send({t:'cfg',mode,secs,cat:catFor()})};
 $('secs').onchange=()=>{secs=+$('secs').value;saveM();sendCfg();if(ch&&!ch.done&&!over)ask()};
 
@@ -987,7 +1000,7 @@ function drawFormats(){
     const dis=m==='duel'&&cpu;b.disabled=dis;
     b.setAttribute('aria-pressed',String(!dis&&(m?pend.includes(m):pend.length===0&&pend.cls===true)));
     if(m==='duel')b.querySelector('span').textContent=dis?'Nicht gegen den Computer':'Airhockey, Pong, Tauziehen – wer gewinnt, wirft'});
-  $('ownSub').textContent=myCat?'„'+myCat.name+'“ · '+myCat.qs.length+' Fragen':'Katalog hochladen – die KI macht Fragen daraus';
+  const mc=myCat();$('ownSub').textContent=mc?(mc.name.endsWith('Kataloge')?mc.name:'„'+mc.name+'“')+' · '+mc.qs.length+(mc.qs.length===1?' Frage':' Fragen'):CL.list.length?'Keiner angehakt – Kataloge verwalten':'Katalog hochladen – die KI macht Fragen daraus';
 }
 function openMenu(first){
   menuFirst=!!first;
@@ -1012,7 +1025,7 @@ $('mJoinF').onsubmit=e=>{e.preventDefault();
   $('menu').hidden=true;if(vsCpu)setCpu(false);$('codeIn').value=code;joinGame(code)};
 document.querySelectorAll('.mback').forEach(b=>b.onclick=()=>step(b.dataset.back));
 $('menuG').onclick=e=>{const b=e.target.closest('.mopt');if(!b||b.disabled)return;const m=b.dataset.m;
-  if(m==='own'&&!myCat){step('mCat');return}
+  if(m==='own'&&!myCat()){step('mCat');return}
   if(!m){pend.length=0;pend.cls=true}
   else{pend.cls=false;const k=pend.indexOf(m);if(k>=0)pend.splice(k,1);else pend.push(m)}
   drawFormats();$('mFErr').textContent=''};
@@ -1034,11 +1047,34 @@ $('catOpen').onclick=()=>step('mCat');
 /* ---------- Fragenkatalog hochladen ---------- */
 let catBusy=false;
 function drawCat(){
-  $('catSt').textContent='';$('catSt').className='mstat';
-  $('catPrev').innerHTML=myCat?`<p>Aktueller Katalog: <b>${esc(myCat.name)}</b> (${myCat.qs.length} Fragen) <button class="mlink" type="button" id="catDel">Löschen</button></p>`:'';
-  const d=$('catDel');if(d)d.onclick=()=>{myCat=null;try{localStorage.removeItem('vg4cat')}catch(e){}const k=pend.indexOf('own');if(k>=0)pend.splice(k,1);drawCat()};
+  $('catSt').textContent='';$('catSt').className='mstat';$('catPrev').innerHTML='';
+  $('catList').innerHTML=CL.list.length?'<p class="cempty">Angehakte Kataloge kommen im Spiel vor:</p><ul class="clist">'+CL.list.map(c=>`<li><label><input type="checkbox" data-id="${c.id}"${c.on?' checked':''}><b>${esc(c.name)}</b><span>${c.qs.length} ${c.qs.length===1?'Frage':'Fragen'}</span></label><button class="mlink" type="button" data-ren="${c.id}">✎ Name</button><button class="mlink" type="button" data-share="${c.id}">↗ Teilen</button><button class="mlink" type="button" data-del="${c.id}">Löschen</button></li>`).join('')+'</ul>':'<p class="cempty">Noch keine Kataloge gespeichert.</p>';
+  $('catList').querySelectorAll('input').forEach(x=>x.onchange=()=>{const c=CL.list.find(c=>c.id===x.dataset.id);c.on=x.checked;saveCL();
+    if(x.checked&&!pend.includes('own')){pend.push('own');pend.cls=false}});
+  $('catList').querySelectorAll('[data-ren]').forEach(x=>x.onclick=()=>{const c=CL.list.find(c=>c.id===x.dataset.ren);
+    const n=prompt('Neuer Name für den Katalog:',c.name);if(n&&n.trim()){c.name=n.trim().slice(0,40);saveCL();drawCat()}});
+  $('catList').querySelectorAll('[data-share]').forEach(x=>x.onclick=()=>shareCat(CL.list.find(c=>c.id===x.dataset.share)));
+  $('catList').querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{const c=CL.list.find(c=>c.id===x.dataset.del);
+    if(!confirm('Katalog „'+c.name+'“ löschen?'))return;CL.list=CL.list.filter(k=>k!==c);saveCL();drawCat()});
 }
-$('catFile').onchange=()=>{const f=$('catFile').files[0];$('catFileN').textContent=f?f.name:'Datei wählen (PDF, Foto oder Textdatei)'};
+async function shareCat(c){
+  const data=JSON.stringify({app:'vier-gewinnt',v:1,name:c.name,qs:c.qs});
+  const fn=(c.name.replace(/[^\wäöüÄÖÜß -]/g,'').trim().replace(/\s+/g,'-')||'Katalog')+'.json';
+  const file=new File([data],fn,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Fragenkatalog „'+c.name+'“',text:'Fragenkatalog für Vier gewinnt – im Spiel unter „📚 Eigene Fragen“ laden: '+location.origin+location.pathname});return}}
+  catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=fn;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  catMsg('↓ „'+fn+'“ wurde heruntergeladen. Schick die Datei weiter – andere laden sie hier unter „Datei wählen“.');
+}
+function importCat(txt){
+  let j;try{j=JSON.parse(txt)}catch(e){return false}
+  const qs=(j&&Array.isArray(j.qs)?j.qs:[]).filter(q=>Array.isArray(q)&&q.length===6&&q.every(x=>typeof x==='string'&&x.trim())).map(q=>q.map(x=>x.slice(0,300))).slice(0,200);
+  if(!qs.length)return false;
+  useCat(j.name,qs,'aus geteiltem Katalog geladen');return true;
+}
+$('catFile').onchange=async()=>{const f=$('catFile').files[0];$('catFileN').textContent=f?f.name:'Datei wählen (PDF, Foto oder Textdatei)';
+  if(f&&(/\.json$/i.test(f.name)||f.type==='application/json')){if(f.size>2e6||!importCat(await readAs(f,'readAsText').catch(()=>''))){catMsg('Diese Datei ist kein gültiger Vier-gewinnt-Katalog.',true);$('catFile').value='';$('catFileN').textContent='Datei wählen (PDF, Foto oder Textdatei)'}}};
 function catMsg(t,bad){$('catSt').textContent=t;$('catSt').className='mstat'+(bad?' bad':'')}
 function parseList(txt){ // fertige Liste: Frage | richtig | falsch | falsch | falsch
   const qs=[];
@@ -1056,10 +1092,11 @@ async function shrinkImg(f){ // Handyfotos verkleinern
   finally{URL.revokeObjectURL(url)}
 }
 function useCat(name,qs,how){
-  myCat={name:String(name||'Eigener Katalog').slice(0,40),qs};save('vg4cat',myCat);
+  const c={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:String(name||'Eigener Katalog').trim().slice(0,40)||'Eigener Katalog',qs,on:true};
+  CL.list.unshift(c);if(CL.list.length>30)CL.list.length=30;saveCL();
   if(!pend.includes('own')){pend.push('own');pend.cls=false}
   drawCat();
-  catMsg(`✓ ${qs.length} Fragen ${how} – „Eigene Fragen“ ist ausgewählt.`);
+  catMsg(`✓ „${c.name}“: ${qs.length} Fragen ${how} und gespeichert – „Eigene Fragen“ ist ausgewählt.`);
   $('catPrev').insertAdjacentHTML('beforeend','<ul class="cprev">'+qs.slice(0,3).map(q=>`<li><b>${esc(q[1])}</b><br>✓ ${esc(q[2])}</li>`).join('')+(qs.length>3?`<li>… und ${qs.length-3} weitere</li>`:'')+'</ul>');
   $('catFile').value='';$('catFileN').textContent='Datei wählen (PDF, Foto oder Textdatei)';$('catTxt').value='';
 }
@@ -1078,7 +1115,7 @@ $('catGo').onclick=async()=>{
     }
   }catch(e){return catMsg('Die Datei konnte nicht gelesen werden.',true)}
   if(!text&&!file)return catMsg('Bitte eine Datei wählen oder Text einfügen.',true);
-  if(text&&!file){const qs=parseList(text);if(qs)return useCat('Eigene Liste',qs,'übernommen (ohne KI)')}
+  if(text&&!file){const qs=parseList(text);if(qs)return useCat(f?f.name.replace(/\.[^.]+$/,''):'Eigene Liste',qs,'übernommen (ohne KI)')}
   if(!AI_URL)return catMsg('Der KI-Dienst ist noch nicht eingerichtet. Fertige Fragen gehen schon jetzt – eine pro Zeile: Frage | richtig | falsch | falsch | falsch',true);
   catBusy=true;$('catGo').disabled=true;catMsg('✨ Die KI erstellt Fragen … das dauert meist 10–40 Sekunden.');
   try{
